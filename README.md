@@ -89,6 +89,28 @@ Access the app at http://localhost:8080, GraphiQL at http://localhost:8080/graph
 
 See [`sample-data/README.md`](sample-data/README.md) for a walkthrough of the bundled 5-month double-entry example ledger (checking, credit card, payroll, and expenses) and screenshots of the UI.
 
+### Golden Screenshot Tests
+
+The screenshots in [`sample-data/screenshot.png`](sample-data/screenshot.png) and [`sample-data/screenshot-statement.png`](sample-data/screenshot-statement.png) are verified by a golden screenshot test (also run in CI) that launches Tally against `sample-data` with a frozen clock in headless Chromium and compares the rendered PNGs pixel-by-pixel against the committed files.
+
+Run the golden screenshot test locally:
+
+```bash
+./tally.sh screenshots
+# or from client/ (requires tally-all.jar to be built):
+cd client && pnpm test:screenshots
+```
+
+If a visual change is intentional and the golden test fails, inspect the diff images written to `client/test-results/golden-screenshots/` and update the committed screenshots with:
+
+```bash
+./tally.sh screenshots --update
+# pass --build as well if you also changed backend Kotlin code:
+./tally.sh screenshots --build --update
+# or from client/:
+cd client && pnpm update:screenshots
+```
+
 ## CLI
 
 The CLI commands (`generate`, `report`, `transactions`, `unaccounted`, `summary`, `transfers-summary`, `csv-to-transfers`) are packaged into `tally-all.jar` and can be invoked directly without Gradle startup overhead via `./tally.sh cli` (defaults to `./sample-data` if `TALLY_FILES` / `TALLY_PATH` is unset; builds the JAR automatically if missing, or pass `--build` to force a rebuild):
@@ -114,7 +136,7 @@ TALLY_FILES=../../sample-data ./gradlew runTally --args="summary alex/internal -
 GitHub Actions runs automatically via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on pushes and pull requests to `master`:
 
 - **Client**: installs workspace dependencies with `pnpm --frozen-lockfile`, runs the Vite production build, and executes all `web-test-runner` tests in headless Chromium.
-- **Server**: runs the full Kotlin/Ktor test suite (`./gradlew test`), packages the standalone fat JAR (`tally-all.jar` with embedded UI), and uploads the JAR and JaCoCo coverage report as workflow artifacts.
+- **Server**: runs the full Kotlin/Ktor test suite (`./gradlew test`), packages the standalone fat JAR (`tally-all.jar` with embedded UI), verifies the `sample-data` golden screenshots (`./tally.sh screenshots --no-build`), and uploads the JAR and JaCoCo coverage report as workflow artifacts.
 - **Release (CD)**: [`.github/workflows/release.yml`](.github/workflows/release.yml) publishes GitHub Releases with `tally-all.jar`, its SHA-256 checksum, and release notes extracted from [`CHANGELOG.md`](CHANGELOG.md). Trigger it either by running the **Release** workflow manually in the GitHub Actions UI (defaults to the version in `client/package.json` and creates the `v<version>` tag automatically) or by pushing a version tag (e.g., `git tag v0.4.0 && git push origin v0.4.0`).
 
 ## Update dependencies

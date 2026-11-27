@@ -13,9 +13,10 @@ Commands:
   build                 Build the frontend and package the standalone fat JAR
   server [options]      Start the Tally web server (production JAR by default)
   cli [args...]         Run Tally CLI subcommands via the fat JAR
+  screenshots [options] Verify or update sample-data golden screenshots
 
 Global options:
-  --build               Force rebuilding the fat JAR before running 'server' or 'cli'
+  --build               Force rebuilding the fat JAR before running 'server', 'cli', or 'screenshots'
   -h, --help            Show this help message
 
 Examples:
@@ -27,6 +28,8 @@ Examples:
   $(basename "$0") cli --help
   $(basename "$0") cli summary alex/internal --start-month Jul2026 --end-month Nov2026
   $(basename "$0") cli generate ...
+  $(basename "$0") screenshots
+  $(basename "$0") screenshots --update
 
 Run '$(basename "$0") <command> --help' for command-specific options.
 EOF
@@ -380,6 +383,74 @@ cmd_cli() {
   exec java -jar "$JAR_PATH" cli "$@"
 }
 
+screenshots_usage() {
+  cat <<EOF
+Usage: $(basename "$0") screenshots [options]
+
+Runs the golden screenshot test against sample-data/screenshot.png and
+sample-data/screenshot-statement.png, or updates them with --update.
+
+Options:
+  -u, --update          Regenerate and overwrite the sample-data golden screenshots
+  --build               Force rebuilding the backend fat JAR before running
+  --no-build            Skip frontend/JAR build and test the existing fat JAR as-is
+  -h, --help            Show this help message
+EOF
+}
+
+cmd_screenshots() {
+  local update=false
+  local no_build=false
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -h|--help)
+        screenshots_usage
+        exit 0
+        ;;
+      -u|--update)
+        update=true
+        shift
+        ;;
+      --build)
+        FORCE_BUILD=true
+        shift
+        ;;
+      --no-build)
+        no_build=true
+        shift
+        ;;
+      *)
+        echo "Error: Unknown option '$1' for 'screenshots'." >&2
+        screenshots_usage >&2
+        exit 1
+        ;;
+    esac
+  done
+
+  if [[ "$no_build" == "false" ]]; then
+    ensure_jar
+    if [[ "$FORCE_BUILD" == "false" ]]; then
+      echo "Building frontend bundle..."
+      (cd "$ROOT_DIR/client" && pnpm build)
+    fi
+  elif [[ ! -f "$JAR_PATH" ]]; then
+    echo "Error: Fat JAR not found at '$JAR_PATH' (passed --no-build)." >&2
+    echo "Run './tally.sh build' first or omit --no-build." >&2
+    exit 1
+  fi
+
+  local script_args=(--jar "$JAR_PATH")
+  if [[ "$update" == "true" ]]; then
+    script_args+=(--update)
+  fi
+  if [[ "$no_build" == "true" ]]; then
+    script_args+=(--no-client-bundle)
+  fi
+
+  exec node "$ROOT_DIR/client/scripts/golden-screenshots.mjs" "${script_args[@]}"
+}
+
 if [[ $# -eq 0 ]]; then
   usage
   exit 0
@@ -408,6 +479,11 @@ while [[ $# -gt 0 ]]; do
     cli)
       shift
       cmd_cli "$@"
+      exit 0
+      ;;
+    screenshots)
+      shift
+      cmd_screenshots "$@"
       exit 0
       ;;
     *)

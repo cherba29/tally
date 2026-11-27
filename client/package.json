@@ -31,6 +31,8 @@
   },
   "scripts": {
     "test": "web-test-runner",
+    "test:screenshots": "pnpm build && node scripts/golden-screenshots.mjs",
+    "update:screenshots": "pnpm build && node scripts/golden-screenshots.mjs --update",
     "dev": "vite",
     "serve": "vite",
     "build": "vite build",

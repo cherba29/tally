@@ -14,6 +14,8 @@ Clicking any balance cell opens the itemized statement for that account and mont
 
 ![Tally monthly statement popup for checking in Nov2026](screenshot-statement.png)
 
+> These screenshots are checked by the golden screenshot test (`./tally.sh screenshots`). After making intentional UI changes, regenerate them with `./tally.sh screenshots --update`.
+
 ## Accounts & Double-Entry Structure
 
 Tally uses double-entry accounting where every transaction is recorded **once** on the source account (`transfers_to:`) and automatically mirrored on the destination account. Accounts are grouped under an owner (`alex`) into **internal** and **external** trees:
