@@ -22,7 +22,7 @@
       month: Jan2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -54,7 +54,7 @@
       month: Jan2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -65,7 +65,7 @@
       month: Dec2025
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -124,7 +124,7 @@
       month: Jan2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -208,7 +208,7 @@
       month: Mar2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -227,7 +227,7 @@
       month: Mar2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -286,7 +286,7 @@
       month: Mar2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -305,7 +305,7 @@
       month: Mar2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -364,7 +364,7 @@
       month: Mar2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false
@@ -383,7 +383,7 @@
       month: Mar2026
       isClosed: false
       addSub: 0
-      isProjected: true
+      isProjected: false
       isCovered: false
       isProjectedCovered: false
       hasProjectedTransfer: false

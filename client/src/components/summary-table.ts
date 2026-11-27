@@ -1,7 +1,6 @@
 import './expand-button';
 
 import {LitElement, css, html, nothing, type PropertyValues} from 'lit';
-import {styleMap, type StyleInfo} from 'lit/directives/style-map.js';
 import {customElement, property, state} from 'lit/decorators.js';
 import {currency} from '../format';
 import {type GqlAccount, type GqlTableRow, type GqlTableCell} from '../gql_types';
@@ -29,32 +28,95 @@ export class SummaryTable extends LitElement {
     .change {
       font-family: 'Courier New', 'Lucida Console';
       font-size: 75%;
+      color: #57606a;
     }
     .balance {
       font-family: 'Courier New', 'Lucida Console';
+      color: #1f2328;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 1px 4px;
+    }
+    .balance.summary-balance {
+      font-weight: 700;
+      font-size: 75%;
+    }
+    .balance.balance-unset {
+      background-color: #f6f8fa;
+      color: #8c959f;
+    }
+    .balance.has-pending-tx {
+      background-color: #fffbeb;
+    }
+    .balance.projected {
+      background-color: #e8f3ff;
+      box-shadow: inset 2px 0 0 #54aeff;
+    }
+    .balance.coverage-projected {
+      color: #9a6700;
+      font-weight: 600;
+      box-shadow: inset 2px 0 0 #dfb348;
+    }
+    .balance.projected.coverage-projected {
+      background-color: #e8f3ff;
+      color: #9a6700;
+      font-weight: 600;
+      box-shadow: inset 2px 0 0 #dfb348;
+    }
+    .balance.coverage-uncovered {
+      color: #b33a3a;
+      font-weight: 600;
+      box-shadow: inset 2px 0 0 #e58a8a;
+    }
+    .balance.projected.coverage-uncovered {
+      background-color: #e8f3ff;
+      color: #b33a3a;
+      font-weight: 600;
+      box-shadow: inset 2px 0 0 #e58a8a;
+    }
+    .pending-tx-marker {
+      display: inline-block;
+      margin-right: 2px;
+      font-size: 85%;
+      font-weight: 700;
+      color: #9a6700;
+      vertical-align: baseline;
     }
     .unaccounted {
       font-family: 'Courier New', 'Lucida Console';
       font-size: 66%;
-      color: #f00;
+      color: #cf222e;
+      background-color: #fff0ee;
+      font-weight: 600;
+      cursor: pointer;
     }
     .accounted {
       font-family: 'Courier New', 'Lucida Console';
       font-size: 66%;
-      color: #0a0;
+      color: #1a7f37;
+      cursor: pointer;
     }
     .add_sub {
       font-family: 'Courier New', 'Lucida Console';
       font-size: 66%;
+      color: #24292f;
+      cursor: pointer;
     }
     .closed {
-      background-color: #ccc;
+      background-color: #eef1f4;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #f3f5f7,
+        #f3f5f7 4px,
+        #e8ecf0 4px,
+        #e8ecf0 8px
+      );
     }
-    .projected {
-      background-color: #ddf;
+    .month-end {
+      border-right: 2px solid #8c959f;
     }
     table {
-      border: 5px solid #c3c3c3;
+      border: 2px solid #c5ccd3;
       border-collapse: separate;
       border-spacing: 0;
     }
@@ -64,10 +126,28 @@ export class SummaryTable extends LitElement {
       z-index: 2;
     }
     table td {
-      border-left: 1px solid #c3c3c3;
-      border-top: 1px solid #c3c3c3;
-      padding: 1px;
+      border-left: 1px solid #d8dee4;
+      border-top: 1px solid #d8dee4;
+      padding: 1px 3px;
       vertical-align: middle;
+    }
+    tbody tr.total-row td {
+      background-color: #fef9e7;
+    }
+    tbody tr.total-row td.balance.balance-unset {
+      background-color: #f6f8fa;
+    }
+    tbody tr.total-row td.balance.projected {
+      background-color: #e8f3ff;
+    }
+    tbody tr.total-row td.unaccounted {
+      background-color: #fff0ee;
+    }
+    tbody tr.total-row td.closed {
+      background-color: #eef1f4;
+    }
+    tbody tr.normal-row:hover td:not(.closed) {
+      filter: brightness(0.97);
     }
     tbody td:first-child {
       position: sticky;
@@ -75,11 +155,11 @@ export class SummaryTable extends LitElement {
       z-index: 1;
       background-color: #fff;
       border-left: none;
-      border-right: 2px solid #c3c3c3;
+      border-right: 2px solid #c5ccd3;
       white-space: nowrap;
     }
-    tbody tr[bgcolor='#ffd'] td:first-child {
-      background-color: #ffd;
+    tbody tr.total-row td:first-child {
+      background-color: #fef9e7;
     }
     table td.balance,
     td.unaccounted,
@@ -251,16 +331,85 @@ export class SummaryTable extends LitElement {
     return 'low';
   }
 
+  private balanceCellClasses(
+    c: GqlTableCell,
+    isSummary: boolean,
+    isExternal: boolean = false
+  ): ClassInfo {
+    const isUnset = c.balance === null || c.balance === undefined;
+    const isBalProjected = !isUnset && Boolean(c.isProjected);
+    const showCoverage = !isSummary && !isExternal;
+    return {
+      balance: true,
+      'summary-balance': isSummary,
+      'balance-unset': isUnset,
+      projected: isBalProjected,
+      'has-pending-tx': !isSummary && Boolean(c.hasProjectedTransfer),
+      'coverage-projected': showCoverage && !c.isCovered && Boolean(c.isProjectedCovered),
+      'coverage-uncovered': showCoverage && !c.isCovered && !c.isProjectedCovered,
+    };
+  }
+
+  private balanceTooltip(
+    c: GqlTableCell,
+    isSummary: boolean,
+    isExternal: boolean = false
+  ): string {
+    const lines: string[] = [];
+    const isUnset = c.balance === null || c.balance === undefined;
+    const isBalProjected = !isUnset && Boolean(c.isProjected);
+
+    if (isUnset) {
+      lines.push('Ending balance is not set');
+    } else if (isSummary) {
+      lines.push(
+        isBalProjected
+          ? 'Summary includes unconfirmed (projected) balances'
+          : 'Summary ending balances are confirmed'
+      );
+    } else {
+      lines.push(
+        isBalProjected ? 'Balance is not confirmed (projected)' : 'Balance is confirmed'
+      );
+    }
+
+    if (!isSummary && c.hasProjectedTransfer) {
+      lines.push('Has pending (projected) transactions');
+    }
+
+    if (!isSummary && !isExternal && !c.isCovered) {
+      lines.push(
+        c.isProjectedCovered
+          ? 'Covered only by a projected payment in the next month'
+          : 'Does not cover negative balance with a payment in the next month'
+      );
+    }
+
+    lines.push(isSummary ? 'Click to view summary' : 'Click to view statement');
+    return lines.join('\n');
+  }
+
+  private unaccountedTooltip(c: GqlTableCell): string {
+    if (c.unaccounted === null || c.unaccounted === undefined) {
+      return 'Unaccounted amount unavailable (missing start or end balance)';
+    }
+    if (c.balanced) {
+      return 'Balanced (unaccounted is 0.00) — click to copy';
+    }
+    const formatted = (Number(c.unaccounted) / 100.0).toFixed(2);
+    return `Unaccounted discrepancy: ${formatted} (transactions do not add up to ending balance) — click to copy`;
+  }
+
+  private addSubTooltip(c: GqlTableCell): string {
+    const monthSuffix = c.month ? ` for ${c.month}` : '';
+    return `Net transactions${monthSuffix} — click to view transfers summary`;
+  }
+
   override render() {
-    const projectedClass = (c: GqlTableCell): ClassInfo => {
-      return {projected: c.isProjected ?? false};
-    };
-    const unaccountedClass = (c: GqlTableCell): ClassInfo => {
-      return {accounted: c.balanced ?? false, unaccounted: !c.balanced};
-    };
-    const coveredStyle = (c: GqlTableCell): StyleInfo => ({
-      color: c.isCovered ? null : c.isProjectedCovered ? '#fa0' : '#f00',
-      fontWeight: c.isCovered ? null : 700,
+    const unaccountedClass = (c: GqlTableCell): ClassInfo => ({
+      accounted: c.balanced ?? false,
+      unaccounted: !c.balanced,
+      'month-end': true,
     });
 
     const ancestorStack: Array<{indent: number; key: string; collapsed: boolean}> = [];
@@ -311,13 +460,13 @@ export class SummaryTable extends LitElement {
               return html`<tr id="row-${rowIdx}" ?hidden=${ancestorCollapsed}>
                 <td class="account_type">${r.title}</td>
                 ${this.months.map(
-                  () => html`<td colspan="4" style="border-right:2px double #a00"></td>`
+                  () => html`<td colspan="4" class="month-end"></td>`
                 )}
               </tr>`;
             } else if (r.isTotal) {
               const isExpanded = !this.collapsedIds.has(rowKey);
               ancestorStack.push({indent, key: rowKey, collapsed: !isExpanded});
-              return html`<tr id="row-${rowIdx}" bgcolor="#ffd" ?hidden=${ancestorCollapsed}>
+              return html`<tr id="row-${rowIdx}" class="total-row" ?hidden=${ancestorCollapsed}>
                 <td>
                   <expand-button
                     .expanded="${isExpanded}"
@@ -331,31 +480,32 @@ export class SummaryTable extends LitElement {
                   if (!c || c.isClosed) {
                     return html`<td
                       colspan="4"
-                      class="closed"
-                      style="border-right:2px double #a00"
+                      class="closed month-end"
+                      title=${c?.month ? `Account is closed in ${c.month}` : 'Account is closed'}
                     ></td>`;
                   }
                   return html`
-                    <td 
+                    <td
                       @click="${(e: MouseEvent) =>
-                          this.onAddSubCellClick(e, r.id ?? r.account?.name ?? r.title, c.month, true)}"
+                        this.onAddSubCellClick(e, r.id ?? r.account?.name ?? r.title, c.month, true)}"
                       class="add_sub"
+                      title="${this.addSubTooltip(c)}"
                     >
                       ${currency(c.addSub)}
                     </td>
                     <td
                       @click="${(e: MouseEvent) =>
                         this.onCellClick(e, r.id ?? r.account?.name ?? r.title, c.month, true)}"
-                      style="font-weight:700;font-size:75%;"
-                      class="balance ${classMap(projectedClass(c))}"
+                      class="${classMap(this.balanceCellClasses(c, true))}"
+                      title="${this.balanceTooltip(c, true)}"
                     >
                       ${currency(c.balance)}
                     </td>
                     <td class="change">${c.percentChange}</td>
                     <td
                       class="${classMap(unaccountedClass(c))}"
-                      style="border-right:2px double #a00"
-                      @click="${()=>this.copyToClipBoard(c.unaccounted)}"
+                      title="${this.unaccountedTooltip(c)}"
+                      @click="${() => this.copyToClipBoard(c.unaccounted)}"
                     >
                       ${currency(c.unaccounted)}
                     </td>
@@ -366,7 +516,7 @@ export class SummaryTable extends LitElement {
               const account = r.account!;
               const hiddenByInactive = r.isInactive && !(parent && this.expandedIds.has(parent.key));
               const isHidden = ancestorCollapsed || hiddenByInactive;
-              return html`<tr id="row-${rowIdx}" ?hidden=${isHidden}>
+              return html`<tr id="row-${rowIdx}" class="normal-row" ?hidden=${isHidden}>
                 <td
                   id="${account.name}"
                   @click="${(e: MouseEvent) => this.onTitleCellClick(e, r.id, r.account)}"
@@ -382,28 +532,31 @@ export class SummaryTable extends LitElement {
                   if (!c || c.isClosed) {
                     return html`<td
                       colspan="4"
-                      class="closed"
-                      style="border-right:2px double #a00"
+                      class="closed month-end"
+                      title=${c?.month ? `Account is closed in ${c.month}` : 'Account is closed'}
                     ></td>`;
                   }
                   return html`<td
                       @click="${(e: MouseEvent) => this.onAddSubCellClick(e, r.id ?? r.title, c.month, false)}"
                       class="add_sub"
+                      title="${this.addSubTooltip(c)}"
                     >
                       ${currency(c.addSub)}
                     </td>
                     <td
                       @click="${(e: MouseEvent) => this.onCellClick(e, r.id ?? r.title, c.month, false)}"
-                      class="balance ${classMap(projectedClass(c))}"
-                      style=${styleMap(coveredStyle(c))}
+                      class="${classMap(this.balanceCellClasses(c, false, Boolean(account.external)))}"
+                      title="${this.balanceTooltip(c, false, Boolean(account.external))}"
                     >
-                      ${c.hasProjectedTransfer ? html`&#9730;` : nothing}${currency(c.balance)}
+                      ${c.hasProjectedTransfer
+                        ? html`<span class="pending-tx-marker" aria-hidden="true">&#x25F7;</span>`
+                        : nothing}${currency(c.balance)}
                     </td>
                     <td class="change">${c.percentChange ?? html`&#8734;`}</td>
                     <td
                       class="${classMap(unaccountedClass(c))}"
-                      style="border-right:2px double #a00"
-                      @click="${()=>this.copyToClipBoard(c.unaccounted)}"
+                      title="${this.unaccountedTooltip(c)}"
+                      @click="${() => this.copyToClipBoard(c.unaccounted)}"
                     >
                       ${currency(c.unaccounted)}
                     </td>`;

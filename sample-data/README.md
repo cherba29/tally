@@ -39,8 +39,8 @@ sample-data/
   - For each month `M`, Tally checks `endBalance - startBalance - (inflows + outflows)`. A green `0.00` means every penny is accounted for.
 - **Confirmed vs. Projected Entries (`camt` vs. `pamt`)**:
   - `Jul2026` – `Oct2026` are fully confirmed (`camt`).
-  - `Nov2026` mixes confirmed transactions with projected (`pamt`) late-month entries (highlighted in blue with `☂`).
-  - Credit card balances paid off by a confirmed transfer in the following month appear in black (`Jul2026` – `Oct2026`); `Nov2026`'s `-670.00` balance is covered by a projected payment on `2026-12-10` in `Dec2026`, so Tally highlights it in **orange** (projected-covered).
+  - `Nov2026` mixes confirmed transactions with projected (`pamt`) late-month entries (soft blue fill with a `◷` pending-transfer marker, and `86%` completeness in the header).
+  - Credit card balances paid off by a confirmed transfer in the following month appear in black (`Jul2026` – `Oct2026`); `Nov2026`'s `-670.00` balance is covered by a projected payment on `2026-12-10` in `Dec2026`, so Tally highlights it in **amber** with a left accent bar (projected-covered).
 
 ## Running Tally with This Sample Data
 

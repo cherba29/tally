@@ -218,27 +218,27 @@ describe('SummaryTable component', () => {
           </tr>
         </thead>
         <tbody>
-          <tr bgcolor="#ffd" id="row-0">
+          <tr class="total-row" id="row-0">
             <td><expand-button></expand-button><b>internal</b></td>
-            <td class="add_sub">—</td>
-            <td class="balance" style="font-weight:700;font-size:75%;">—</td>
+            <td class="add_sub" title="Net transactions for Aug2026 — click to view transfers summary">—</td>
+            <td class="balance balance-unset summary-balance" title="Ending balance is not set&#10;Click to view summary">—</td>
             <td class="change">0</td>
-            <td class="unaccounted" style="border-right:2px double #a00">—</td>
-            <td class="add_sub">—</td>
-            <td class="balance" style="font-weight:700;font-size:75%;">—</td>
+            <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
+            <td class="add_sub" title="Net transactions for Jul2026 — click to view transfers summary">—</td>
+            <td class="balance balance-unset summary-balance" title="Ending balance is not set&#10;Click to view summary">—</td>
             <td class="change">0</td>
-            <td class="unaccounted" style="border-right:2px double #a00">—</td>
+            <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
           </tr>
-          <tr id="row-1">
+          <tr class="normal-row" id="row-1">
             <td id="test-account1">test-account1</td>
-            <td class="add_sub">—</td>
-            <td class="balance" style="color:#f00;font-weight:700;">—</td>
+            <td class="add_sub" title="Net transactions — click to view transfers summary">—</td>
+            <td class="balance balance-unset coverage-uncovered" title="Ending balance is not set&#10;Does not cover negative balance with a payment in the next month&#10;Click to view statement">—</td>
             <td class="change">0</td>
-            <td class="unaccounted" style="border-right:2px double #a00">—</td>
-            <td class="add_sub">—</td>
-            <td class="balance" style="color:#f00;font-weight:700;">—</td>
+            <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
+            <td class="add_sub" title="Net transactions — click to view transfers summary">—</td>
+            <td class="balance balance-unset coverage-uncovered" title="Ending balance is not set&#10;Does not cover negative balance with a payment in the next month&#10;Click to view statement">—</td>
             <td class="change">0</td>
-            <td class="unaccounted" style="border-right:2px double #a00">—</td>
+            <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
           </tr>
         </tbody>
       </table>`
@@ -474,11 +474,18 @@ describe('SummaryTable component', () => {
     expect(row2.querySelector('td.closed')).to.not.equal(null);
     const row2Balance = row2.querySelector('td.balance') as HTMLElement;
     expect(row2Balance.classList.contains('projected')).to.equal(true);
-    expect(row2Balance.textContent).to.include('☂');
-    expect(row2Balance.style.color).to.equal('rgb(255, 170, 0)');
+    expect(row2Balance.classList.contains('has-pending-tx')).to.equal(true);
+    expect(row2Balance.classList.contains('coverage-projected')).to.equal(true);
+    expect(row2Balance.textContent).to.include('◷');
+    expect(row2Balance.getAttribute('title')).to.include('Balance is not confirmed (projected)');
+    expect(row2Balance.getAttribute('title')).to.include('Has pending (projected) transactions');
+    expect(row2Balance.getAttribute('title')).to.include('Covered only by a projected payment');
     expect(row2.querySelector('td.change')!.textContent!.trim()).to.equal('∞');
     expect(row3.hasAttribute('hidden')).to.equal(true);
-    expect((row3.querySelector('td.balance') as HTMLElement).style.color).to.equal('');
+    const row3Balance = row3.querySelector('td.balance') as HTMLElement;
+    expect(row3Balance.classList.contains('coverage-uncovered')).to.equal(false);
+    expect(row3Balance.classList.contains('coverage-projected')).to.equal(false);
+    expect(row3Balance.getAttribute('title')).to.include('Balance is confirmed');
     expect(row4.querySelector('td.account_type')!.textContent).to.equal('Section');
     expect(element.shadowRoot!.getElementById('row-5')).to.equal(null);
 
@@ -645,7 +652,7 @@ describe('SummaryTable component', () => {
     expect(getComputedStyle(firstHeader).left).to.equal('0px');
     expect(getComputedStyle(totalFirstCell).position).to.equal('sticky');
     expect(getComputedStyle(totalFirstCell).left).to.equal('0px');
-    expect(getComputedStyle(totalFirstCell).backgroundColor).to.equal('rgb(255, 255, 221)');
+    expect(getComputedStyle(totalFirstCell).backgroundColor).to.equal('rgb(254, 249, 231)');
     expect(getComputedStyle(normalFirstCell).position).to.equal('sticky');
     expect(getComputedStyle(normalFirstCell).backgroundColor).to.equal('rgb(255, 255, 255)');
   });
@@ -781,5 +788,168 @@ describe('SummaryTable component', () => {
     ]);
     expect(badges[2]!.getAttribute('title')).to.equal('Month completeness: 87.3%');
     expect(badges[4]!.getAttribute('title')).to.equal('Month completeness: 100.0%');
+  });
+
+  it('distinguishes confirmed balance with pending transactions, projected balance, coverage, and unaccounted tooltips', async () => {
+    const months = ['Oct2026'];
+    const mkAcct = (name: string, external = false) => ({
+      address: '',
+      closedOn: undefined,
+      description: '',
+      external,
+      name,
+      number: undefined,
+      openedOn: undefined,
+      owners: [],
+      password: '',
+      path: [external ? 'external' : 'internal'],
+      phone: '',
+      summary: false,
+      url: '',
+      userName: '',
+    });
+
+    const rows: GqlTableRow[] = [
+      {
+        id: 'internal',
+        title: 'internal',
+        indent: 0,
+        isSpace: false,
+        isTotal: true,
+        isNormal: false,
+        isInactive: false,
+        account: null,
+        cells: [
+          {
+            month: 'Oct2026',
+            isClosed: false,
+            addSub: 0,
+            balance: 50000,
+            isProjected: true,
+            isCovered: false,
+            isProjectedCovered: false,
+            hasProjectedTransfer: false,
+            percentChange: 0,
+            annualizedPercentChange: 0,
+            unaccounted: -1250,
+            balanced: false,
+          },
+        ],
+      },
+      {
+        id: 'internal/confirmed-pending',
+        title: 'confirmed-pending',
+        indent: 1,
+        isSpace: false,
+        isTotal: false,
+        isNormal: true,
+        isInactive: false,
+        account: mkAcct('confirmed-pending'),
+        cells: [
+          {
+            month: 'Oct2026',
+            isClosed: false,
+            addSub: 1000,
+            balance: 25000,
+            isProjected: false,
+            isCovered: true,
+            isProjectedCovered: true,
+            hasProjectedTransfer: true,
+            percentChange: 4,
+            annualizedPercentChange: 0,
+            unaccounted: 0,
+            balanced: true,
+          },
+        ],
+      },
+      {
+        id: 'internal/uncovered-projected',
+        title: 'uncovered-projected',
+        indent: 1,
+        isSpace: false,
+        isTotal: false,
+        isNormal: true,
+        isInactive: false,
+        account: mkAcct('uncovered-projected'),
+        cells: [
+          {
+            month: 'Oct2026',
+            isClosed: false,
+            addSub: -5000,
+            balance: -5000,
+            isProjected: true,
+            isCovered: false,
+            isProjectedCovered: false,
+            hasProjectedTransfer: false,
+            percentChange: 0,
+            annualizedPercentChange: 0,
+            unaccounted: 0,
+            balanced: true,
+          },
+        ],
+      },
+      {
+        id: 'external/payroll',
+        title: 'payroll',
+        indent: 1,
+        isSpace: false,
+        isTotal: false,
+        isNormal: true,
+        isInactive: false,
+        account: mkAcct('payroll', true),
+        cells: [
+          {
+            month: 'Oct2026',
+            isClosed: false,
+            addSub: -260000,
+            balance: -2025000,
+            isProjected: false,
+            isCovered: false,
+            isProjectedCovered: false,
+            hasProjectedTransfer: false,
+            percentChange: 0,
+            annualizedPercentChange: 0,
+            unaccounted: 0,
+            balanced: true,
+          },
+        ],
+      },
+    ];
+
+    const element = await fixture<SummaryTable>(
+      html`<summary-table .months=${months} .rows=${rows}></summary-table>`
+    );
+
+    // Summary row with projected balance and non-zero unaccounted
+    const summaryBal = element.shadowRoot!.querySelector('#row-0 td.balance') as HTMLElement;
+    const summaryUnacc = element.shadowRoot!.querySelector('#row-0 td.unaccounted') as HTMLElement;
+    expect(summaryBal.classList.contains('projected')).to.equal(true);
+    expect(summaryBal.getAttribute('title')).to.include('Summary includes unconfirmed (projected) balances');
+    expect(summaryUnacc.getAttribute('title')).to.include('Unaccounted discrepancy: -12.50');
+
+    // Confirmed balance with pending transactions: NOT styled as projected balance, shows ◷ marker
+    const confirmedPendingBal = element.shadowRoot!.querySelector('#row-1 td.balance') as HTMLElement;
+    const confirmedPendingUnacc = element.shadowRoot!.querySelector('#row-1 td.accounted') as HTMLElement;
+    expect(confirmedPendingBal.classList.contains('projected')).to.equal(false);
+    expect(confirmedPendingBal.classList.contains('has-pending-tx')).to.equal(true);
+    expect(confirmedPendingBal.textContent).to.include('◷');
+    expect(confirmedPendingBal.getAttribute('title')).to.include('Balance is confirmed');
+    expect(confirmedPendingBal.getAttribute('title')).to.include('Has pending (projected) transactions');
+    expect(confirmedPendingUnacc.getAttribute('title')).to.include('Balanced (unaccounted is 0.00)');
+
+    // Projected balance + uncovered negative balance on internal account
+    const uncoveredBal = element.shadowRoot!.querySelector('#row-2 td.balance') as HTMLElement;
+    expect(uncoveredBal.classList.contains('projected')).to.equal(true);
+    expect(uncoveredBal.classList.contains('coverage-uncovered')).to.equal(true);
+    expect(uncoveredBal.getAttribute('title')).to.include('Balance is not confirmed (projected)');
+    expect(uncoveredBal.getAttribute('title')).to.include(
+      'Does not cover negative balance with a payment in the next month'
+    );
+
+    // External account with negative uncovered balance is NOT marked for coverage at all
+    const externalBal = element.shadowRoot!.querySelector('#row-3 td.balance') as HTMLElement;
+    expect(externalBal.classList.contains('coverage-uncovered')).to.equal(false);
+    expect(externalBal.classList.contains('coverage-projected')).to.equal(false);
+    expect(externalBal.getAttribute('title')).to.equal('Balance is confirmed\nClick to view statement');
   });
 });
