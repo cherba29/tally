@@ -46,7 +46,7 @@ class TableSubscription(val loader: Loader) : Subscription {
     loader.updates.map {
       when (it) {
         is LoadResult.Success -> true
-        is LoadResult.Failure -> throw it.error
+        is LoadResult.Failure -> false
       }
     }
 }

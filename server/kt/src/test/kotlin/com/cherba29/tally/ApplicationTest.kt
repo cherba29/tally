@@ -474,5 +474,67 @@ class ApplicationTest : DescribeSpec({
         listAppender.stop()
       }
     }
+
+    it("keeps tableUpdates subscription alive across load errors and delivers subsequent recovery") {
+      val testPath = tempdir("tally-ws-err-", keepOnFailure = false).toPath()
+      ((testPath / "client").createDirectory() / "index.html").createFile().writeText("Hello World!")
+      val dataDir = (testPath / "data").createDirectory()
+      val accountFile = (dataDir / "account.yaml").createFile()
+      accountFile.writeText(
+        """
+        name: test-account
+        owner: [someone]
+        path: [ external ]
+        opened_on: Mar2019
+        balances:
+          - { grp: Mar2019, date: 2019-03-01, camt: 100.00 }
+        """.trimIndent()
+      )
+
+      testApplication {
+        configureTestClient(testPath)
+        val wsClient = createClient {
+          install(WebSockets)
+        }
+
+        val ws = wsClient.webSocketSession("/subscriptions") {
+          header(HttpHeaders.SecWebSocketProtocol, GRAPHQL_WS_PROTOCOL)
+        }
+        ws.send(Frame.Text("""{"type":"connection_init"}"""))
+        val ack = withTimeout(5.seconds) { (ws.incoming.receive() as Frame.Text).readText() }
+        ack shouldContain """"type":"connection_ack""""
+        ws.send(Frame.Text("""{"id":"1","type":"subscribe","payload":{"query":"subscription { tableUpdates }"}}"""))
+        delay(100)
+
+        // 1. Trigger a YAML syntax error and verify the subscription emits next(false) instead of erroring out.
+        accountFile.writeText(
+          """
+          name: test-account
+          owner: [someone
+          """.trimIndent()
+        )
+        val failureMsg = withTimeout(5.seconds) { (ws.incoming.receive() as Frame.Text).readText() }
+        failureMsg shouldContain """"type":"next""""
+        failureMsg shouldContain """"tableUpdates":false"""
+
+        // 2. Fix the YAML and verify the same live subscription immediately receives next(true).
+        accountFile.writeText(
+          """
+          name: test-account
+          owner: [someone]
+          path: [ external ]
+          opened_on: Mar2019
+          balances:
+            - { grp: Mar2019, date: 2019-03-01, camt: 200.00 }
+          """.trimIndent()
+        )
+        val recoveryMsg = withTimeout(5.seconds) { (ws.incoming.receive() as Frame.Text).readText() }
+        recoveryMsg shouldContain """"type":"next""""
+        recoveryMsg shouldContain """"tableUpdates":true"""
+
+        ws.send(Frame.Text("""{"id":"1","type":"complete"}"""))
+        ws.close()
+      }
+    }
   }
 })

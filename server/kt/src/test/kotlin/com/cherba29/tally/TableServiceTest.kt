@@ -5,6 +5,8 @@ import com.cherba29.tally.core.Balance
 import com.cherba29.tally.core.MonthName.DEC
 import com.cherba29.tally.core.MonthName.JAN
 import com.cherba29.tally.core.MonthName.MAR
+import com.cherba29.tally.data.Budget
+import com.cherba29.tally.data.LoadResult
 import com.cherba29.tally.data.Loader
 import com.cherba29.tally.data.builder.BudgetBuilder
 import com.cherba29.tally.data.builder.budget
@@ -14,7 +16,10 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.datetime.LocalDate
 
 class TableServiceTest : DescribeSpec({
@@ -175,6 +180,22 @@ class TableServiceTest : DescribeSpec({
         endMonth = MAR / 2026
       )
       expectSelfie(table.toSnapshot()).toMatchDisk()
+    }
+  }
+
+  describe("TableSubscription") {
+    it("emits false on load failure without terminating stream and emits true on recovery") {
+      val budget = mockk<Budget>()
+      val loader = mockk<Loader> {
+        every { updates } returns flowOf(
+          LoadResult.Success(budget),
+          LoadResult.Failure(IllegalStateException("broken yaml")),
+          LoadResult.Success(budget)
+        )
+      }
+
+      val results = TableSubscription(loader).tableUpdates().toList()
+      results shouldBe listOf(true, false, true)
     }
   }
 })
