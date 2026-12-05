@@ -5,15 +5,20 @@ import app.cash.turbine.turbineScope
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.engine.coroutines.backgroundScope
 import io.kotest.engine.spec.tempdir
+import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.withContext
 import java.nio.file.Paths
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.div
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -282,6 +287,61 @@ class PathWatcherTest : DescribeSpec({
         targetFile.writeText("about to be deleted")
         targetFile.deleteIfExists() shouldBe true
         flow.awaitItem() shouldBe WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.REMOVE)
+        flow.cancelAndConsumeRemainingEvents() shouldBe listOf()
+      }
+    }
+
+    it("waits through transient 0-byte truncation before emitting reprocess") {
+      val folder = tempdir("tally-trunc-", keepOnFailure = false).toPath()
+      val targetFile = (folder / "file.yaml").createFile()
+      targetFile.writeText("initial: 1\n")
+
+      turbineScope {
+        val flow = folder
+          .watchedEventFlow(
+            coalesceDelay = 10.milliseconds,
+            settleCheckInterval = 25.milliseconds,
+            emptyFileGracePeriod = 300.milliseconds
+          ) { true }
+          .testIn(backgroundScope)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.ADD)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = null, WatchResult.Action.REPROCESS)
+
+        // Simulate in-place editor save: O_TRUNC to 0 bytes, pause longer than settleCheckInterval, then write content.
+        targetFile.writeText("")
+        withContext(Dispatchers.IO) { delay(80.milliseconds) }
+        targetFile.writeText("updated: 2\n")
+
+        flow.awaitItem() shouldBe
+          WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.REPROCESS)
+        targetFile.readText() shouldBe "updated: 2\n"
+        flow.cancelAndConsumeRemainingEvents() shouldBe listOf()
+      }
+    }
+
+    it("eventually emits reprocess for a file that stays empty") {
+      val folder = tempdir("tally-empty-", keepOnFailure = false).toPath()
+      val targetFile = (folder / "file.yaml").createFile()
+      targetFile.writeText("initial: 1\n")
+
+      turbineScope {
+        val flow = folder
+          .watchedEventFlow(
+            coalesceDelay = 10.milliseconds,
+            settleCheckInterval = 25.milliseconds,
+            emptyFileGracePeriod = 125.milliseconds
+          ) { true }
+          .testIn(backgroundScope)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.ADD)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = null, WatchResult.Action.REPROCESS)
+
+        val start = TimeSource.Monotonic.markNow()
+        targetFile.writeText("")
+        flow.awaitItem() shouldBe
+          WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.REPROCESS)
+        val elapsedMs = start.elapsedNow().inWholeMilliseconds
+        elapsedMs shouldBeGreaterThanOrEqual 100L
+        targetFile.readText() shouldBe ""
         flow.cancelAndConsumeRemainingEvents() shouldBe listOf()
       }
     }

@@ -110,11 +110,14 @@ internal fun defaultWatchTimingForOs(osName: String = System.getProperty("os.nam
  * @param settleCheckInterval Interval between size/mtime stability checks for created or modified
  *   files. Defaults are tuned per OS.
  * @param maxSettleWait Total maximum duration to wait for a file to finish writing.
+ * @param emptyFileGracePeriod Minimum duration a 0-byte file must remain unchanged before settling,
+ *   avoiding premature reloads when an editor truncates a file in-place (`O_TRUNC`) before writing.
  */
 fun Path.watchedEventFlow(
   coalesceDelay: Duration = defaultWatchTimingForOs().coalesceDelay,
   settleCheckInterval: Duration = defaultWatchTimingForOs().settleCheckInterval,
   maxSettleWait: Duration = DEFAULT_MAX_SETTLE_WAIT,
+  emptyFileGracePeriod: Duration = DEFAULT_EMPTY_FILE_GRACE_PERIOD,
   filePathFilter: (Path) -> Boolean
 ): Flow<WatchResult> {
   val watcher: WatchService = FileSystems.getDefault().newWatchService()
@@ -160,7 +163,7 @@ fun Path.watchedEventFlow(
       val checkJob = watcherScope.launch(start = CoroutineStart.LAZY) {
         val selfJob = coroutineContext[Job]
         try {
-          if (waitForFileToSettle(file, settleCheckInterval, maxSettleWait)) {
+          if (waitForFileToSettle(file, settleCheckInterval, maxSettleWait, emptyFileGracePeriod)) {
             watchedFiles.add(filePath)
             send(WatchResult(rootPath, filePath, WatchResult.Action.REPROCESS))
           }
@@ -311,20 +314,35 @@ fun Path.watchedEventFlow(
 private suspend fun waitForFileToSettle(
   file: File,
   checkInterval: Duration,
-  maxWait: Duration
+  maxWait: Duration,
+  emptyFileGracePeriod: Duration
 ): Boolean {
   val intervalMs = checkInterval.inWholeMilliseconds.coerceAtLeast(1L)
   val maxWaitAttempts = (maxWait.inWholeMilliseconds / intervalMs).coerceAtLeast(1L).toInt()
+  val requiredEmptyStableChecks =
+    ((emptyFileGracePeriod.inWholeMilliseconds + intervalMs - 1) / intervalMs)
+      .coerceAtLeast(1L)
+      .coerceAtMost(maxWaitAttempts.toLong())
+      .toInt()
   var lastSize = -1L
   var lastModified = -1L
   var currentSize = file.length()
   var currentModified = file.lastModified()
+  var consecutiveEmptyStableChecks = 0
 
   var attempts = 0
   while (attempts < maxWaitAttempts) {
     val stable = currentSize == lastSize && currentModified == lastModified
     if (stable && isFileAccessible(file)) {
-      return true
+      if (currentSize > 0L) {
+        return true
+      }
+      consecutiveEmptyStableChecks++
+      if (consecutiveEmptyStableChecks >= requiredEmptyStableChecks) {
+        return true
+      }
+    } else {
+      consecutiveEmptyStableChecks = 0
     }
     lastSize = currentSize
     lastModified = currentModified
@@ -351,6 +369,7 @@ private fun isFileAccessible(file: File): Boolean =
   }
 
 private val DEFAULT_MAX_SETTLE_WAIT = 3_000.milliseconds
+private val DEFAULT_EMPTY_FILE_GRACE_PERIOD = 300.milliseconds
 
 private val eventsToWatch = arrayOf(
   StandardWatchEventKinds.ENTRY_CREATE,
