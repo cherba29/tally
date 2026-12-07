@@ -1,7 +1,9 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,6 +24,137 @@ const FROZEN_LOCAL_DATE_PARTS = [2026, 10, 27, 9, 0, 0, 0]; // 2026-11-27 09:00:
 
 const CHANNEL_TOLERANCE = Number(process.env.GOLDEN_CHANNEL_TOLERANCE ?? '4');
 const MAX_DIFF_RATIO = Number(process.env.GOLDEN_MAX_DIFF_RATIO ?? '0.0001');
+
+// Pinned reference fonts so Linux hosts (e.g. Ubuntu 22.04 vs Ubuntu 24.04 CI) render identical
+// glyphs regardless of distro-shipped font versions or /etc/fonts/conf.d overrides.
+const PINNED_FONT_BUNDLE_VERSION = 'liberation-2.1.5-dejavu-2.37';
+const PINNED_FONT_ARCHIVES = [
+  {
+    name: 'liberation-fonts-ttf-2.1.5',
+    url: 'https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz',
+    sha256: '7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0',
+    tarFlag: '-xzf',
+    fontDirRel: 'liberation-fonts-ttf-2.1.5',
+    sentinelFile: 'liberation-fonts-ttf-2.1.5/LiberationSans-Regular.ttf',
+  },
+  {
+    name: 'dejavu-fonts-ttf-2.37',
+    url: 'https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2',
+    sha256: 'fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7',
+    tarFlag: '-xjf',
+    fontDirRel: 'dejavu-fonts-ttf-2.37/ttf',
+    sentinelFile: 'dejavu-fonts-ttf-2.37/ttf/DejaVuSans.ttf',
+  },
+];
+
+function xmlEscape(value) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function ensurePinnedFontConfig() {
+  if (process.platform !== 'linux') {
+    return null;
+  }
+
+  const cacheRoot = process.env.TALLY_GOLDEN_FONTS_DIR || path.join(os.homedir(), '.cache', 'tally-golden-fonts');
+  const bundleDir = path.join(cacheRoot, PINNED_FONT_BUNDLE_VERSION);
+  fs.mkdirSync(bundleDir, { recursive: true });
+
+  for (const archive of PINNED_FONT_ARCHIVES) {
+    const sentinelPath = path.join(bundleDir, archive.sentinelFile);
+    if (fs.existsSync(sentinelPath)) {
+      continue;
+    }
+
+    console.log(`Downloading pinned golden screenshot font pack: ${archive.name}...`);
+    const response = await fetch(archive.url);
+    if (!response.ok) {
+      throw new Error(`Failed to download ${archive.url}: HTTP ${response.status} ${response.statusText}`);
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    const actualSha256 = createHash('sha256').update(buffer).digest('hex');
+    if (actualSha256 !== archive.sha256) {
+      throw new Error(
+        `SHA-256 mismatch for ${archive.name}: expected ${archive.sha256}, got ${actualSha256}`
+      );
+    }
+
+    const tmpArchive = path.join(bundleDir, `.${archive.name}.${process.pid}.tmp`);
+    fs.writeFileSync(tmpArchive, buffer);
+    try {
+      execFileSync('tar', [archive.tarFlag, tmpArchive, '-C', bundleDir], { stdio: 'inherit' });
+    } finally {
+      fs.rmSync(tmpArchive, { force: true });
+    }
+
+    if (!fs.existsSync(sentinelPath)) {
+      throw new Error(`Expected font file missing after extracting ${archive.name}: ${sentinelPath}`);
+    }
+  }
+
+  const fcCacheDir = path.join(bundleDir, 'fc-cache');
+  fs.mkdirSync(fcCacheDir, { recursive: true });
+  const fontDirsXml = PINNED_FONT_ARCHIVES.map(
+    (archive) => `  <dir>${xmlEscape(path.join(bundleDir, archive.fontDirRel))}</dir>`
+  ).join('\n');
+
+  const fontsConf = `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+${fontDirsXml}
+  <cachedir>${xmlEscape(fcCacheDir)}</cachedir>
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="hinting" mode="assign"><bool>false</bool></edit>
+    <edit name="autohint" mode="assign"><bool>false</bool></edit>
+    <edit name="rgba" mode="assign"><const>none</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit>
+  </match>
+  <alias>
+    <family>Arial</family>
+    <prefer><family>Liberation Sans</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Helvetica</family>
+    <prefer><family>Liberation Sans</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>sans-serif</family>
+    <prefer><family>Liberation Sans</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Courier New</family>
+    <prefer><family>Liberation Mono</family><family>DejaVu Sans Mono</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Lucida Console</family>
+    <prefer><family>Liberation Mono</family><family>DejaVu Sans Mono</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>monospace</family>
+    <prefer><family>DejaVu Sans Mono</family><family>Liberation Mono</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Times New Roman</family>
+    <prefer><family>Liberation Serif</family><family>DejaVu Serif</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>Times</family>
+    <prefer><family>Liberation Serif</family><family>DejaVu Serif</family><family>DejaVu Sans</family></prefer>
+  </alias>
+  <alias>
+    <family>serif</family>
+    <prefer><family>Liberation Serif</family><family>DejaVu Serif</family><family>DejaVu Sans</family></prefer>
+  </alias>
+</fontconfig>
+`;
+
+  const fontsConfPath = path.join(bundleDir, 'fonts.conf');
+  if (!fs.existsSync(fontsConfPath) || fs.readFileSync(fontsConfPath, 'utf8') !== fontsConf) {
+    fs.writeFileSync(fontsConfPath, fontsConf, 'utf8');
+  }
+  return fontsConfPath;
+}
 
 function parseArgs(argv) {
   const opts = {
@@ -150,9 +283,21 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
   let browser;
   try {
     await waitForServer(url, server, () => serverLogs);
+    const fontsConfPath = await ensurePinnedFontConfig();
+    const browserEnv = {
+      ...process.env,
+      TZ: 'UTC',
+      LANG: 'C.UTF-8',
+      LC_ALL: 'C.UTF-8',
+    };
+    if (fontsConfPath) {
+      browserEnv.FONTCONFIG_FILE = fontsConfPath;
+    }
+
     const puppeteer = await loadPuppeteer();
     browser = await puppeteer.launch({
       headless: true,
+      env: browserEnv,
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
