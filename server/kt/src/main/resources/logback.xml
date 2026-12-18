@@ -4,10 +4,11 @@
 <configuration>
 <import class="ch.qos.logback.classic.encoder.PatternLayoutEncoder"/>
 <import class="ch.qos.logback.core.ConsoleAppender"/>
+<conversionRule conversionWord="ctx" converterClass="com.cherba29.tally.utils.LogContextConverter"/>
 
 <appender name="STDOUT" class="ConsoleAppender">
     <encoder class="PatternLayoutEncoder">
-        <pattern>%d{YYYY-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) %logger{36}:%L -%kvp- %msg%n</pattern>
+        <pattern>%d{YYYY-MM-dd HH:mm:ss.SSS} [%ctx] %highlight(%-5level) %logger{36}:%L -%kvp- %msg%n</pattern>
     </encoder>
 </appender>
 
@@ -25,7 +26,7 @@
     <file>${user.home}/tally-${currentDateTime}.log</file>
     <append>false</append>
     <encoder>
-        <pattern>%6relative [%thread] %.-1level %logger{36}:%L -%kvp- %msg%n</pattern>
+        <pattern>%6relative [%ctx] %.-1level %logger{36}:%L -%kvp- %msg%n</pattern>
     </encoder>
 </appender>
 

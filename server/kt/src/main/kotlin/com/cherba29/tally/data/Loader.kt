@@ -1,9 +1,11 @@
 package com.cherba29.tally.data
 
 import com.cherba29.tally.utils.LastSetFlowState
+import com.cherba29.tally.utils.LogContext
 import com.cherba29.tally.utils.WatchResult
 import com.cherba29.tally.utils.scan
 import com.cherba29.tally.utils.watchedEventFlow
+import com.cherba29.tally.utils.withLogContext
 import com.fasterxml.jackson.core.JsonProcessingException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
@@ -36,7 +38,7 @@ sealed interface LoadResult {
 
 class Loader(
   pathUpdates: Flow<WatchResult>,
-  watchScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+  watchScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + LogContext("budget-loader")),
   private val timeSource: TimeSource = TimeSource.Monotonic,
   private val processedBudget: ProcessedBudget = ProcessedBudget(timeSource, watchScope),
   private val transientErrorRetryDelays: List<Duration> = DEFAULT_TRANSIENT_ERROR_RETRY_DELAYS
@@ -48,8 +50,10 @@ class Loader(
 
   private val state = LastSetFlowState<LoadResult>(
     pathUpdates.map { result ->
-      process(processedBudget, result) { rootPath, relativePath ->
-        addFileWithRetry(processedBudget, rootPath, relativePath, transientErrorRetryDelays)
+      withLogContext("budget-loader") {
+        process(processedBudget, result) { rootPath, relativePath ->
+          addFileWithRetry(processedBudget, rootPath, relativePath, transientErrorRetryDelays)
+        }
       }?.also {
         _updates.tryEmit(it)
       }

@@ -1,6 +1,8 @@
 package com.cherba29.tally.server
 
 import com.cherba29.tally.data.BudgetLoadingException
+import com.cherba29.tally.utils.LogContext
+import com.cherba29.tally.utils.withMdcLogContext
 import graphql.ErrorType
 import graphql.ExceptionWhileDataFetching
 import graphql.GraphQLError
@@ -27,9 +29,15 @@ class LoggingDataFetcherExceptionHandler : DataFetcherExceptionHandler {
     val fieldName = handlerParameters.fieldDefinition?.name ?: "unknown"
     val argumentValues = handlerParameters.argumentValues
 
-    logger.error(exception) {
-      "GraphQL fetch error on field '$fieldName' at path '$path' with arguments $argumentValues " +
-        "($sourceLocation): ${exception.message}"
+    val ctx = handlerParameters.dataFetchingEnvironment
+      ?.graphQlContext
+      ?.get<String>(LogContext.MDC_KEY) ?: "gql/$fieldName"
+
+    withMdcLogContext(ctx) {
+      logger.error(exception) {
+        "GraphQL fetch error on field '$fieldName' at path '$path' with arguments $argumentValues " +
+          "($sourceLocation): ${exception.message}"
+      }
     }
 
     val error: GraphQLError = when (exception) {

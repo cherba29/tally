@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.cherba29.tally.data.Loader
+import com.cherba29.tally.utils.LogContext
 import com.diffplug.selfie.coroutines.expectSelfie
 import com.expediagroup.graphql.server.execution.subscription.GRAPHQL_WS_PROTOCOL
 import com.expediagroup.graphql.server.execution.subscription.GraphQLWebSocketServer
@@ -534,6 +535,69 @@ class ApplicationTest : DescribeSpec({
 
         ws.send(Frame.Text("""{"id":"1","type":"complete"}"""))
         ws.close()
+      }
+    }
+
+    it("propagates descriptive LogContext MDC values through HTTP, GraphQL, and background coroutines") {
+      val testPath = tempdir("tally-logctx-", keepOnFailure = false).toPath()
+      ((testPath / "client").createDirectory() / "index.html").createFile().writeText("Hello World!")
+      val dataDir = (testPath / "data").createDirectory()
+      (dataDir / "account.yaml").createFile().writeText(
+        """
+        name: test-account
+        owner: [someone]
+        path: [ external ]
+        opened_on: Mar2019
+        balances:
+          - { grp: Mar2019, date: 2019-03-01, camt: 100.00 }
+        """.trimIndent()
+      )
+
+      val tallyLogger = LoggerFactory.getLogger("com.cherba29.tally") as Logger
+      val listAppender = ListAppender<ILoggingEvent>().apply { start() }
+      tallyLogger.addAppender(listAppender)
+
+      try {
+        testApplication {
+          configureTestClient(testPath)
+          val query =
+            """query table { table(owner: "someone", startMonth: "Mar2019", endMonth: "Mar2019") { currentOwner } }"""
+          val response = client.postGraphQL(query)
+          response.status shouldBe HttpStatusCode.OK
+          response.bodyAsText() shouldContain """"currentOwner":"someone""""
+        }
+
+        val events = listAppender.list.toList()
+        val requestEvents = events.filter { it.loggerName.endsWith("RequestLoggingPlugin") }
+        requestEvents.isNotEmpty() shouldBe true
+        requestEvents.all {
+          val ctx = it.mdcPropertyMap[LogContext.MDC_KEY]
+          ctx != null && ctx.startsWith("http-")
+        } shouldBe true
+
+        val queryEvents = events.filter {
+          it.loggerName.endsWith("QueryLoggingInstrumentation") && it.formattedMessage.contains("table")
+        }
+        queryEvents.isNotEmpty() shouldBe true
+        val tableRequestCtx = queryEvents.first().mdcPropertyMap[LogContext.MDC_KEY]!!
+        tableRequestCtx shouldContain "/table"
+
+        val tableServiceEvents = events.filter { it.loggerName.endsWith("TableService") }
+        tableServiceEvents.isNotEmpty() shouldBe true
+        tableServiceEvents.all { it.mdcPropertyMap[LogContext.MDC_KEY] == tableRequestCtx } shouldBe true
+
+        val loaderEvents = events.filter { it.loggerName.endsWith("Loader") }
+        loaderEvents.isNotEmpty() shouldBe true
+        loaderEvents.all { it.mdcPropertyMap[LogContext.MDC_KEY] == "budget-loader" } shouldBe true
+
+        val watcherEvents = events.filter { it.loggerName.endsWith("PathWatcher") }
+        watcherEvents.isNotEmpty() shouldBe true
+        watcherEvents.any { it.formattedMessage.contains("Registering all paths") } shouldBe true
+        watcherEvents.any { it.formattedMessage.contains("Waiting for changes") } shouldBe true
+        watcherEvents.all { it.mdcPropertyMap[LogContext.MDC_KEY] == "path-watcher" } shouldBe true
+      } finally {
+        tallyLogger.detachAppender(listAppender)
+        listAppender.stop()
       }
     }
   }

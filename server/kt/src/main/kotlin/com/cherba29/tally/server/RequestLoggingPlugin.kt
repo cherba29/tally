@@ -1,6 +1,8 @@
 package com.cherba29.tally.server
 
+import com.cherba29.tally.utils.withLogContext
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.hooks.CallFailed
 import io.ktor.server.application.hooks.CallSetup
@@ -9,15 +11,28 @@ import io.ktor.server.plugins.origin
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.uri
 import io.ktor.util.AttributeKey
+import io.ktor.util.pipeline.PipelinePhase
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.atomic.AtomicLong
 
 private val logger = KotlinLogging.logger {}
+private val requestCounter = AtomicLong(0)
+private val logContextPhase = PipelinePhase("LogContext")
 
 /**
- * Ktor plugin that monitors HTTP requests and responses with latency measurement and error tracking.
+ * Ktor plugin that assigns a per-request [com.cherba29.tally.utils.LogContext] and monitors
+ * HTTP requests and responses with latency measurement and error tracking.
  */
 val RequestLoggingPlugin = createApplicationPlugin("RequestLogging") {
   val callStartTime = AttributeKey<Long>("CallStartTime")
+
+  application.insertPhaseBefore(ApplicationCallPipeline.Setup, logContextPhase)
+  application.intercept(logContextPhase) {
+    val requestId = requestCounter.incrementAndGet()
+    withLogContext("http-$requestId") {
+      proceed()
+    }
+  }
 
   on(CallSetup) { call ->
     call.attributes.put(callStartTime, System.currentTimeMillis())

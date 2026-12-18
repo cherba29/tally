@@ -5,6 +5,7 @@ import com.cherba29.tally.schema.CustomSchemaGeneratorHooks
 import com.cherba29.tally.server.LoggingDataFetcherExceptionHandler
 import com.cherba29.tally.server.QueryLoggingInstrumentation
 import com.cherba29.tally.server.RequestLoggingPlugin
+import com.cherba29.tally.utils.LogContext
 import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import com.expediagroup.graphql.generator.federation.directives.ContactDirective
 import com.expediagroup.graphql.server.Schema
@@ -52,6 +53,7 @@ import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.io.path.exists
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -193,7 +195,7 @@ fun Application.graphQLModule() {
   // Pre-warm the budget loader and GraphQL engine on application start
   // to eliminate the cold-start latency spike on the first request.
   monitor.subscribe(ApplicationStarted) {
-    launch(Dispatchers.IO) {
+    launch(Dispatchers.IO + LogContext("warmup")) {
       try {
         logger.info { "Pre-warming budget loader and GraphQL engine..." }
         val warmUpDuration = measureTime {
@@ -208,13 +210,14 @@ fun Application.graphQLModule() {
   }
 
   val activeSubscriptions = ConcurrentHashMap<DefaultWebSocketServerSession, Job>()
+  val subscriptionCounter = AtomicLong(0)
 
   monitor.subscribe(ApplicationStopPreparing) {
     val entries = activeSubscriptions.entries.toList()
     if (entries.isNotEmpty()) {
-      logger.info { "Closing ${entries.size} active WebSocket subscription(s)..." }
-      entries.forEach { (_, job) -> job.cancel() }
-      runBlocking(Dispatchers.IO) {
+      runBlocking(Dispatchers.IO + LogContext("shutdown")) {
+        logger.info { "Closing ${entries.size} active WebSocket subscription(s)..." }
+        entries.forEach { (_, job) -> job.cancel() }
         withTimeoutOrNull(500.milliseconds) {
           entries.forEach { (session, _) ->
             launch {
@@ -250,7 +253,8 @@ fun Application.graphQLModule() {
     // that completes normally on client disconnect, leaving infinite SharedFlow subscriptions alive
     // until the next emission fails with CancellationException on the closed outgoing channel.
     webSocket(path = "subscriptions", protocol = GRAPHQL_WS_PROTOCOL) {
-      val subscriptionJob = launch {
+      val subId = subscriptionCounter.incrementAndGet()
+      val subscriptionJob = launch(LogContext("ws-sub-$subId")) {
         call.application
           .plugin(GraphQL)
           .subscriptionServer

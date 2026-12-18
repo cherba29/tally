@@ -17,6 +17,7 @@ import com.cherba29.tally.recurring.RecurringTransactionIndex
 import com.cherba29.tally.recurring.TransferCandidate
 import com.cherba29.tally.statement.Statement
 import com.cherba29.tally.statement.TransactionStatement
+import com.cherba29.tally.utils.LogContext
 import com.cherba29.tally.utils.TreeNode
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
@@ -573,7 +574,7 @@ class BudgetBuilder {
         if (prevDeferred != null && prevDeferred.isActive) {
           prevDeferred.cancel()
         }
-        val deferred = recurringContext.asyncScope.async(Dispatchers.Default) {
+        val deferred = recurringContext.asyncScope.async(Dispatchers.Default + LogContext("recurring-detect")) {
           val (index, bgElapsed) = timeSource.measureTimedValue {
             RecurringTransactionDetector().detect(candidatesProvider())
           }
