@@ -1,4 +1,4 @@
-import {expect} from '@esm-bundle/chai';
+import {expect} from 'vitest';
 import {
   DEFAULT_SORT_ORDER,
   sortTransactionsWithRunningBalance,

@@ -1,5 +1,4 @@
-import { assert } from '@esm-bundle/chai';
-import { html, fixture, expect, oneEvent } from '@open-wc/testing';
+import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
 import { ExpandButton } from './expand-button';
 
 describe('ExpandButton component', () => {
@@ -17,7 +16,7 @@ describe('ExpandButton component', () => {
 
     // Drill into the Shadow DOM to verify content.
     expect(element.shadowRoot).not.to.be.null;
-    assert.shadowDom.equal(
+    assertShadowDomEqual(
       element,
       `<button class="collapsible-button">⯆</button>`
     );
@@ -27,7 +26,7 @@ describe('ExpandButton component', () => {
     const element = await fixture<ExpandButton>(
       html`<expand-button .expanded=${false}></expand-button>`
     );
-    assert.shadowDom.equal(
+    assertShadowDomEqual(
       element,
       `<button class="collapsible-button">⯈</button>`
     );
@@ -45,7 +44,7 @@ describe('ExpandButton component', () => {
     expect(collapseEvent.bubbles).to.equal(true);
     expect(collapseEvent.composed).to.equal(true);
     await element.updateComplete;
-    assert.shadowDom.equal(
+    assertShadowDomEqual(
       element,
       `<button class="collapsible-button">⯈</button>`
     );
@@ -54,7 +53,7 @@ describe('ExpandButton component', () => {
     const expandEvent = await oneEvent(element, 'toggle');
     expect(expandEvent.detail.expanded).to.equal(true);
     await element.updateComplete;
-    assert.shadowDom.equal(
+    assertShadowDomEqual(
       element,
       `<button class="collapsible-button">⯆</button>`
     );

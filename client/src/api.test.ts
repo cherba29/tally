@@ -1,4 +1,4 @@
-import {expect} from '@esm-bundle/chai';
+import {expect} from 'vitest';
 import {BackendClient, type ConnectionState} from './api';
 
 class MockWebSocket {

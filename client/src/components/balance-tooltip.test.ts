@@ -1,5 +1,4 @@
-import { assert } from '@esm-bundle/chai';
-import { html, fixture, expect, oneEvent } from '@open-wc/testing';
+import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
 import { BalanceTooltip, type RecurringClickEventData } from './balance-tooltip';
 import { type GqlStatement } from '../gql_types';
 
@@ -25,7 +24,7 @@ describe('BalanceTooltip component', () => {
     );
 
     expect(element.shadowRoot).not.to.be.null;
-    assert.shadowDom.equal(
+    assertShadowDomEqual(
       element,
       `<div class="header">
         <button aria-label="Close" class="close-btn" title="Close statement" type="button">×</button>

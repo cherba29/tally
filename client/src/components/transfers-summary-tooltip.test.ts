@@ -1,5 +1,4 @@
-import { assert } from '@esm-bundle/chai';
-import { html, fixture, expect, oneEvent } from '@open-wc/testing';
+import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
 import { type GqlMonthTransferSummary } from '../gql_types';
 import { TransfersSummaryTooltip } from './transfers-summary-tooltip';
 
@@ -60,7 +59,7 @@ describe('TransferSummaryTooltip component', () => {
     );
 
     expect(element.shadowRoot).not.to.be.null;
-    assert.shadowDom.equal(
+    assertShadowDomEqual(
       element,
       `<div class="header">
         <button aria-label="Close" class="close-btn" title="Close transfers summary" type="button">×</button>

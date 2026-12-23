@@ -2,11 +2,11 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
 import { comparePngBuffers, decodePng } from './png-diff.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -201,14 +201,6 @@ Options:
 `);
 }
 
-async function loadPuppeteer() {
-  const wtrDir = fs.realpathSync(path.join(clientDir, 'node_modules/@web/test-runner-puppeteer'));
-  const requireFromWtr = createRequire(path.join(wtrDir, 'package.json'));
-  const puppeteerEntry = requireFromWtr.resolve('puppeteer');
-  const mod = await import(pathToFileURL(puppeteerEntry).href);
-  return mod.default;
-}
-
 async function allocateFreePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -294,8 +286,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
       browserEnv.FONTCONFIG_FILE = fontsConfPath;
     }
 
-    const puppeteer = await loadPuppeteer();
-    browser = await puppeteer.launch({
+    browser = await chromium.launch({
       headless: true,
       env: browserEnv,
       args: [
@@ -308,7 +299,11 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
       ],
     });
 
-    const page = await browser.newPage();
+    const context = await browser.newContext({
+      viewport: { width: GOLDEN_VIEWPORT.width, height: GOLDEN_VIEWPORT.height },
+      deviceScaleFactor: GOLDEN_VIEWPORT.deviceScaleFactor,
+    });
+    const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
     page.on('console', (msg) => {
@@ -318,7 +313,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
     });
 
     // Freeze Date before page scripts execute so range and reload timestamp are deterministic.
-    await page.evaluateOnNewDocument((dateParts) => {
+    await page.addInitScript((dateParts) => {
       const OriginalDate = Date;
       const fixedTime = new OriginalDate(...dateParts).getTime();
 
@@ -338,8 +333,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
       Date = FixedDate;
     }, FROZEN_LOCAL_DATE_PARTS);
 
-    await page.setViewport(GOLDEN_VIEWPORT);
-    await page.goto(url, { waitUntil: 'networkidle0', timeout: 30000 });
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
 
     await page.waitForFunction(
       () => {
@@ -355,6 +349,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
           live.textContent.includes('09:00:00')
         );
       },
+      undefined,
       { timeout: 15000 }
     );
     await page.evaluate(() => document.fonts.ready);
@@ -409,6 +404,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
           tip.shadowRoot.querySelectorAll('tr.highlight').length > 0
         );
       },
+      undefined,
       { timeout: 10000 }
     );
     await new Promise((r) => setTimeout(r, 200));
@@ -442,6 +438,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
           comp.shadowRoot.querySelectorAll('tbody tr').length >= 2
         );
       },
+      undefined,
       { timeout: 10000 }
     );
     // Move mouse away from table rows so no incidental hover state affects the screenshot.

@@ -13,7 +13,7 @@
     "inlineSourceMap": true,
     "moduleResolution": "Bundler",
     "skipLibCheck": true,
-    "types": ["mocha", "chai"],
+    "types": ["vitest/globals"],
 
     /* Interop Constraints */
     "isolatedModules": true,
@@ -41,5 +41,5 @@
     "useDefineForClassFields": false,
     "verbatimModuleSyntax": true,
   },
-  "exclude": ["node_modules/**/*", "public/**/*", "dist/**/*", "vite.config.ts"]
+  "exclude": ["node_modules/**/*", "public/**/*", "dist/**/*", "vite.config.ts", "vitest.config.ts"]
 }

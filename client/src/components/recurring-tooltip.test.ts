@@ -1,5 +1,4 @@
-import {assert} from '@esm-bundle/chai';
-import {expect, fixture, html, oneEvent} from '@open-wc/testing';
+import {assert, expect, fixture, html, oneEvent} from '../test-utils';
 import './recurring-tooltip';
 import {RecurringTooltip} from './recurring-tooltip';
 import {type GqlRecurringGroup} from '../gql_types';

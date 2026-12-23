@@ -36,19 +36,17 @@ jobs:
 
       - name: Install dependencies
         working-directory: client
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Cache Puppeteer Chrome
+      - name: Cache Playwright Chromium
         uses: actions/cache@v6
         with:
-          path: ~/.cache/puppeteer
-          key: ${{ runner.os }}-puppeteer-${{ hashFiles('client/pnpm-lock.yaml') }}
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('client/pnpm-lock.yaml') }}
 
-      - name: Install Puppeteer Chrome
+      - name: Install Playwright Chromium
         working-directory: client
-        run: '"$(realpath node_modules/@web/test-runner-puppeteer)/node_modules/.bin/puppeteer" browsers install chrome'
+        run: pnpm exec playwright install chromium
 
       - name: Typecheck client
         working-directory: client
@@ -87,8 +85,6 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: client
-        env:
-          PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Setup JDK 21
@@ -110,15 +106,15 @@ jobs:
           path: ~/.cache/tally-golden-fonts
           key: ${{ runner.os }}-golden-fonts-liberation-2.1.5-dejavu-2.37
 
-      - name: Cache Puppeteer Chrome
+      - name: Cache Playwright Chromium
         uses: actions/cache@v6
         with:
-          path: ~/.cache/puppeteer
-          key: ${{ runner.os }}-puppeteer-${{ hashFiles('client/pnpm-lock.yaml') }}
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('client/pnpm-lock.yaml') }}
 
-      - name: Install Puppeteer Chrome
+      - name: Install Playwright Chromium
         working-directory: client
-        run: '"$(realpath node_modules/@web/test-runner-puppeteer)/node_modules/.bin/puppeteer" browsers install chrome'
+        run: pnpm exec playwright install chromium
 
       - name: Verify golden screenshots
         run: ./tally.sh screenshots --no-build

@@ -1,4 +1,4 @@
-import {expect} from '@esm-bundle/chai';
+import {expect} from 'vitest';
 import {html, render} from 'lit';
 import {currency, dateFormat, formatCadence, formatOrdinalDay, isProjected} from './format';
 import {type GqlBalance} from './gql_types';

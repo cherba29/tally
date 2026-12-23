@@ -1,4 +1,4 @@
-import { html, fixture, expect, oneEvent } from '@open-wc/testing';
+import { html, fixture, expect, oneEvent } from '../test-utils';
 import { LitElement } from 'lit';
 import { AccountTooltip } from './account-tooltip';
 import { type GqlAccount } from '../gql_types';

@@ -1,4 +1,4 @@
-import {expect} from '@esm-bundle/chai';
+import {expect} from 'vitest';
 import './tally-app';
 import {type TallyApp} from './tally-app';
 import {type BackendClient, type ConnectionState} from '../api';
