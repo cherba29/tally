@@ -178,6 +178,8 @@ class BudgetBuilder {
     return this
   }
 
+  private val accountOwnerPathsCache = HashMap<Account, List<List<String>>>()
+
   fun addAccountTransfer(
     fromAccount: Account,
     toAccountName: String,
@@ -188,8 +190,16 @@ class BudgetBuilder {
     sourceFile: Path? = null,
     lineNumber: Int? = null
   ) {
-    for (owner in fromAccount.owners) {
-      val fromAccountPath = listOf(owner) + fromAccount.path + listOf(fromAccount.name)
+    val ownerPaths = accountOwnerPathsCache.getOrPut(fromAccount) {
+      fromAccount.owners.map { owner ->
+        ArrayList<String>(fromAccount.path.size + 2).apply {
+          add(owner)
+          addAll(fromAccount.path)
+          add(fromAccount.name)
+        }
+      }
+    }
+    for (fromAccountPath in ownerPaths) {
       addTransfer(
         TransferRecord(toAccountName, fromAccountPath, month, balance, description, tags, sourceFile, lineNumber)
       )
@@ -294,6 +304,7 @@ class BudgetBuilder {
 
   private fun resolveTransfers(
     treeRoot: TreeNode<Profile>,
+    pathToLeaf: Map<List<String>, TreeNode.Leaf<Profile>>? = null,
     accountNameToPaths: Map<String, List<List<String>>> = buildAccountNameToPaths()
   ): List<ResolvedTransfer> {
     val cachedNameToTreenodeMap = mutableMapOf<String, TreeNode.Leaf<Profile>>()
@@ -307,7 +318,8 @@ class BudgetBuilder {
           treeRoot = treeRoot,
           accountNameToPaths = accountNameToPaths,
           cachedNameToTreenodeMap = cachedNameToTreenodeMap,
-          fallbackSourceFile = sourceFile
+          fallbackSourceFile = sourceFile,
+          pathToLeaf = pathToLeaf
         )
       )
     }
@@ -336,7 +348,7 @@ class BudgetBuilder {
     val accountNameToPaths = buildAccountNameToPaths()
 
     validateBalances()
-    val resolvedTransfers = resolveTransfers(treeRoot, accountNameToPaths)
+    val resolvedTransfers = resolveTransfers(treeRoot, pathToLeaf, accountNameToPaths)
 
     val nodeToStatement = mutableMapOf<TreeNode<Profile>, Map<Month, Statement>>()
     val (numTransactions, elapsedTransactionTime) = timeSource.measureTimedValue {
@@ -417,7 +429,8 @@ class BudgetBuilder {
       treeRoot: TreeNode<Profile>,
       accountNameToPaths: Map<String, List<List<String>>>,
       cachedNameToTreenodeMap: MutableMap<String, TreeNode.Leaf<Profile>>,
-      fallbackSourceFile: Path?
+      fallbackSourceFile: Path?,
+      pathToLeaf: Map<List<String>, TreeNode.Leaf<Profile>>? = null
     ): ResolvedTransfer {
       val (toAccountName, fromAccountPath, month, balance, description, _, sourceFile1, lineNumber) = record
       val balanceMonth = Month.fromDate(balance.date)
@@ -458,11 +471,14 @@ class BudgetBuilder {
           )
         }
 
-        treeRoot[toAccounts.first()] as? TreeNode.Leaf
-          ?: throw IllegalStateException("Unknown account path ${toAccounts.first().joinToString("/")}")
+        val toPath = toAccounts.first()
+        pathToLeaf?.get(toPath)
+          ?: treeRoot[toPath] as? TreeNode.Leaf
+          ?: throw IllegalStateException("Unknown account path ${toPath.joinToString("/")}")
       }
 
-      val fromAccountNode = treeRoot[fromAccountPath] as? TreeNode.Leaf
+      val fromAccountNode = pathToLeaf?.get(fromAccountPath)
+        ?: treeRoot[fromAccountPath] as? TreeNode.Leaf
         ?: throw BudgetLoadingException(
           "Unknown account ${fromAccountPath.joinToString("/")}$fileContext",
           fileName = sourceFile?.toString(),

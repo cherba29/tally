@@ -20,9 +20,13 @@ class MonthSummaryStatementBuilder {
 
   fun build(): SummaryStatement {
     require(statements.isNotEmpty()) { "summary build failed: no statements have been added" }
-    val monthRanges = statements.values.map { it.monthRange }.toSet()
-    require(monthRanges.size == 1) { "summary build failed: statements for different months provided" }
-    val monthRange: MonthRange = monthRanges.first()
+    val iter = statements.values.iterator()
+    val monthRange: MonthRange = iter.next().monthRange
+    while (iter.hasNext()) {
+      require(iter.next().monthRange == monthRange) {
+        "summary build failed: statements for different months provided"
+      }
+    }
     var startBalance: Balance? = null
     var endBalance: Balance? = null
     var inFlows: Long = 0

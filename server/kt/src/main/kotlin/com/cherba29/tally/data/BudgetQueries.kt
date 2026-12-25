@@ -129,13 +129,13 @@ fun Budget.table(
   for (treeNode in ownerTree.traverseDepthDown()) {
     val monthMap = nodeToStatement[treeNode]
       ?: throw IllegalArgumentException(
-        "Did not find monthly statements at '${treeNode.path.joinToString("/")}'"
+        "Did not find monthly statements at '${treeNode.pathString}'"
       )
 
     val cells = requestedMonths.map { month ->
       monthMap[month]?.toGqlTableCell(isClosed(treeNode, month))
         ?: throw IllegalStateException(
-          "Missing statement for ${treeNode.path.joinToString("/")} for month $month, " +
+          "Missing statement for ${treeNode.pathString} for month $month, " +
             "only available ${monthMap.keys}"
         )
     }
@@ -144,7 +144,7 @@ fun Budget.table(
       val account = treeNode.data.account
       rows.add(
         GqlTableRow(
-          id = treeNode.path.joinToString("/"),
+          id = treeNode.pathString,
           title = treeNode.name,
           indent = treeNode.path.size - 1,
           account = account?.toGql(treeNode.data.isExternal, treeNode.children.isNotEmpty()),

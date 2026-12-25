@@ -39,7 +39,7 @@ class MonthTransactionStatementBuilder {
   fun build(): Map<Month, TransactionStatement> {
     val accountStatements = mutableMapOf<Month, TransactionStatement>()
     // Make statement outside range so that its attributes relating to previous can be used.
-    val nextMonth = months.last().next()
+    val nextMonth = months.last.next()
 
     // Dummy future statement to help with endBalance and whether last month is covered.
     // It's not included int the result.
@@ -48,8 +48,8 @@ class MonthTransactionStatementBuilder {
       startBalance = monthlyBalances[nextMonth]
       monthlyTransfers[nextMonth]?.forEach { addTransfer(it) }
     }
-    // Working backwards.
-    for (month in months.reversed()) {
+    // Working backwards without allocating a reversed list.
+    for (month in months.last downTo months.first) {
       nextMonthStatement = transactionStatement {
         this.month = month
         startBalance = monthlyBalances[month]

@@ -39,7 +39,9 @@ class SummaryMapBuilder {
 
   // Make sure totals are computed for parent summary accounts up the path to the root.
   fun build(tree: TreeNode<Profile>): Map<TreeNode<Profile>, Map<Month, SummaryStatement>> {
-    // For each owner bottom up, build up summaries.
+    val builtSummaries = LinkedHashMap<TreeNode<Profile>, Map<Month, SummaryStatement>>(summaryStatements.size)
+
+    // For each owner bottom up, build up summaries once and propagate to parent.
     for (ownerRoot in tree.children) {
       for (node in ownerRoot.traverseBottomUp()) {
         if (node.children.isEmpty()) continue // These were already processed with addStatement.
@@ -52,24 +54,29 @@ class SummaryMapBuilder {
             "$fullPath has no monthly statements. Available ${summaryStatements.keys}"
           ) // Should never happen.
 
+        val nodeBuilt = LinkedHashMap<Month, SummaryStatement>(monthlyStatements.size)
         for ((month, monthlyStatement) in monthlyStatements) {
-          addStatement(
-            node,
-            month,
-            try {
-              monthlyStatement.build()
-            } catch (e: Exception) {
-              throw IllegalStateException(
-                "Failed to build summary for ${node.path.joinToString("/")} for month $month",
-                e
-              )
-            }
-          )
+          val built = try {
+            monthlyStatement.build()
+          } catch (e: Exception) {
+            throw IllegalStateException(
+              "Failed to build summary for ${node.pathString} for month $month",
+              e
+            )
+          }
+          nodeBuilt[month] = built
+          addStatement(node, month, built)
         }
+        builtSummaries[node] = nodeBuilt
       }
     }
-    return summaryStatements.mapValues { (_, monthToSummaryBuilder) ->
-      monthToSummaryBuilder.mapValues { (_, builder) -> builder.build() }
+
+    // Build remaining top-level summaries (e.g. owner roots) that weren't built in the loop above.
+    for ((node, monthToSummaryBuilder) in summaryStatements) {
+      if (node !in builtSummaries) {
+        builtSummaries[node] = monthToSummaryBuilder.mapValues { (_, builder) -> builder.build() }
+      }
     }
+    return builtSummaries
   }
 }

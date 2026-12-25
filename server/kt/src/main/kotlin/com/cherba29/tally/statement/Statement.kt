@@ -51,15 +51,16 @@ sealed class Statement(
     }
   }
 
-  /** Same as percentChange but at annualized rate. */
-  val annualizedPercentChange: Double? = run {
-    val prctChange = percentChange ?: return@run null
-    val numberOfMonths = monthRange.size
-    val annualFrequency = 12.0 / numberOfMonths
-    val result = (1 + prctChange.absoluteValue / 100).pow(annualFrequency) - 1
-    // Annualized percentage change is not that meaningful if large.
-    if (result < 10) 100 * prctChange.sign * result else null
-  }
+  /** Same as percentChange but at annualized rate (computed lazily on access). */
+  val annualizedPercentChange: Double?
+    get() {
+      val prctChange = percentChange ?: return null
+      val numberOfMonths = monthRange.size
+      val annualFrequency = 12.0 / numberOfMonths
+      val result = (1 + prctChange.absoluteValue / 100).pow(annualFrequency) - 1
+      // Annualized percentage change is not that meaningful if large.
+      return if (result < 10) 100 * prctChange.sign * result else null
+    }
 
   /** Marker if there has been any activity of this month and account. */
   val isEmpty: Boolean =

@@ -255,11 +255,38 @@ class RecurringTransactionDetector(
         { it.candidate.transferIndex }
       )
     )
-    // Pick median-amount member with median day-of-month as representative for fuzzy template comparison.
-    val byAmount = members.sortedBy { it.candidate.balance.amount }
-    val medianAmount = byAmount[byAmount.size / 2].candidate.balance.amount
-    val byDay = members.sortedBy { it.candidate.balance.date.day }
-    val medianDateMember = byDay[byDay.size / 2]
+    // Pick median-amount and median day-of-month member as representative for fuzzy template comparison.
+    val n = members.size
+    val targetIdx = n / 2
+    val amounts = LongArray(n) { members[it].candidate.balance.amount }
+    amounts.sort()
+    val medianAmount = amounts[targetIdx]
+
+    // Counting sort over day-of-month (1..31) preserves exact stable order in O(n).
+    val dayCounts = IntArray(32)
+    for (member in members) {
+      dayCounts[member.candidate.balance.date.day]++
+    }
+    var seen = 0
+    var medianDay = 1
+    for (d in 1..31) {
+      seen += dayCounts[d]
+      if (seen > targetIdx) {
+        medianDay = d
+        break
+      }
+    }
+    var remainingInDay = targetIdx - (seen - dayCounts[medianDay])
+    var medianDateMember = members[0]
+    for (member in members) {
+      if (member.candidate.balance.date.day == medianDay) {
+        if (remainingInDay == 0) {
+          medianDateMember = member
+          break
+        }
+        remainingInDay--
+      }
+    }
     val repCandidate = medianDateMember.candidate.copy(
       balance = medianDateMember.candidate.balance.copy(amount = medianAmount)
     )
@@ -353,16 +380,16 @@ class RecurringTransactionDetector(
       val candidateClusterIndices = LinkedHashSet<Int>()
       if (item.normalized.isEmpty) {
         val pair = item.candidate.fromAccountPath to item.candidate.toAccountPath
-        blankPairToClusterIndices[pair]?.let { candidateClusterIndices.addAll(it) }
+        blankPairToClusterIndices[pair]?.let { addCappedPostings(candidateClusterIndices, it) }
       } else {
         for (token in item.normalized.tokenSet) {
           if (token.length >= MIN_INDEX_TOKEN_LENGTH) {
-            tokenToClusterIndices[token]?.let { candidateClusterIndices.addAll(it) }
+            tokenToClusterIndices[token]?.let { addCappedPostings(candidateClusterIndices, it) }
           }
         }
         if (candidateClusterIndices.isEmpty()) {
           for (token in item.normalized.tokenSet) {
-            tokenToClusterIndices[token]?.let { candidateClusterIndices.addAll(it) }
+            tokenToClusterIndices[token]?.let { addCappedPostings(candidateClusterIndices, it) }
           }
         }
       }
@@ -399,6 +426,20 @@ class RecurringTransactionDetector(
     }
 
     return clusters.map { it.members }
+  }
+
+  private fun addCappedPostings(
+    target: MutableSet<Int>,
+    posting: List<Int>
+  ) {
+    if (posting.size <= MAX_POSTING_LIST_SIZE) {
+      target.addAll(posting)
+    } else {
+      val start = posting.size - MAX_POSTING_LIST_SIZE
+      for (i in start until posting.size) {
+        target.add(posting[i])
+      }
+    }
   }
 
   private fun indexClusterItem(
@@ -488,12 +529,11 @@ class RecurringTransactionDetector(
       .groupingBy { it.candidate.fromAccountPath to it.candidate.toAccountPath }
       .eachCount()
       .entries
-      .sortedWith(
+      .minWith(
         compareByDescending<Map.Entry<Pair<String, String>, Int>> { it.value }
           .thenBy { it.key.first }
           .thenBy { it.key.second }
-      ).first()
-      .key
+      ).key
 
     val primaryFromName = members
       .first { it.candidate.fromAccountPath == primaryPair.first }
@@ -503,15 +543,13 @@ class RecurringTransactionDetector(
       .candidate.toAccountName
 
     val canonicalNormalized = members
-      .map { it.normalized.normalizedText }
-      .groupingBy { it }
+      .groupingBy { it.normalized.normalizedText }
       .eachCount()
       .entries
-      .sortedWith(
+      .minWith(
         compareByDescending<Map.Entry<String, Int>> { it.value }
           .thenBy { it.key }
-      ).first()
-      .key
+      ).key
 
     val label = pickRepresentativeLabel(members, primaryFromName, primaryToName)
     val owner = members.first().candidate.owner
@@ -538,19 +576,30 @@ class RecurringTransactionDetector(
     primaryFromName: String,
     primaryToName: String
   ): String {
-    val byCleaned = members
-      .mapNotNull { nc ->
-        val cleaned = DescriptionNormalizer.stripStatusSuffix(nc.candidate.description)
-        if (cleaned.isEmpty()) null else cleaned to nc.candidate.balance.date
-      }.groupBy({ it.first }, { it.second })
+    class LabelStats(var count: Int, var maxDate: LocalDate)
+
+    val byCleaned = HashMap<String, LabelStats>()
+    for (nc in members) {
+      val cleaned = DescriptionNormalizer.stripStatusSuffix(nc.candidate.description)
+      if (cleaned.isEmpty()) continue
+      val date = nc.candidate.balance.date
+      val existing = byCleaned[cleaned]
+      if (existing == null) {
+        byCleaned[cleaned] = LabelStats(1, date)
+      } else {
+        existing.count++
+        if (date > existing.maxDate) {
+          existing.maxDate = date
+        }
+      }
+    }
 
     val bestCleaned = byCleaned.entries
-      .sortedWith(
-        compareByDescending<Map.Entry<String, List<LocalDate>>> { it.value.size }
-          .thenByDescending { it.value.max() }
+      .minWithOrNull(
+        compareByDescending<Map.Entry<String, LabelStats>> { it.value.count }
+          .thenByDescending { it.value.maxDate }
           .thenBy { it.key }
-      ).firstOrNull()
-      ?.key
+      )?.key
 
     return bestCleaned ?: "$primaryFromName -> $primaryToName"
   }

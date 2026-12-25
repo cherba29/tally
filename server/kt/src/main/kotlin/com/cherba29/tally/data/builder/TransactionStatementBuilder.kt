@@ -62,10 +62,23 @@ class TransactionStatementBuilder {
       )
     }
 
-    val balanceFromStart = transactions
-      .runningFold(start?.amount) { total, element ->
-        total?.plus(element.balance.amount)
-      }.drop(1)
+    val size = transactions.size
+    val reversedTransactions = ArrayList<Transaction>(size)
+    val reversedBalanceFromStart = ArrayList<Long?>(size)
+    if (size > 0) {
+      val forwardBalances = arrayOfNulls<Long>(size)
+      var running = start?.amount
+      for (i in 0 until size) {
+        if (running != null) {
+          running += transactions[i].balance.amount
+          forwardBalances[i] = running
+        }
+      }
+      for (i in size - 1 downTo 0) {
+        reversedTransactions.add(transactions[i])
+        reversedBalanceFromStart.add(forwardBalances[i])
+      }
+    }
 
     return TransactionStatement(
       stmtMonth..stmtMonth,
@@ -82,8 +95,8 @@ class TransactionStatementBuilder {
       isCovered,
       isProjectedCovered,
       // Transactions are displayed last at the top.
-      transactions.reversed(),
-      balanceFromStart.reversed()
+      reversedTransactions,
+      reversedBalanceFromStart
     )
   }
 }

@@ -2,7 +2,6 @@ package com.cherba29.tally.utils
 
 import java.util.function.IntFunction
 import kotlin.getValue
-import kotlin.sequences.sequence
 
 interface TreeNodeInterface<P, T> {
   val name: String
@@ -122,34 +121,49 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
   }
   val pathString: String by lazy { path.joinToString("/") }
 
-  fun traverseBottomUp(): Sequence<TreeNode<P>> =
-    sequence {
-      for (child in children) {
-        yieldAll(child.traverseBottomUp())
-      }
-      yield(this@TreeNode)
-    }
+  private val cachedBottomUp: List<TreeNode<P>> by lazy {
+    buildList { collectBottomUp(this) }
+  }
 
-  fun traverseDepthDown(): Sequence<TreeNode<P>> =
-    sequence {
-      yield(this@TreeNode)
-      for (child in children) {
-        yieldAll(child.traverseDepthDown())
-      }
-    }
+  private val cachedDepthDown: List<TreeNode<P>> by lazy {
+    buildList { collectDepthDown(this) }
+  }
 
-  fun traverseLeaves(): Sequence<Leaf<P>> =
-    sequence {
-      when (this@TreeNode) {
-        is Leaf -> yield(this@TreeNode)
-        is Root,
-        is Branch -> {
-          for (child in children) {
-            yieldAll(child.traverseLeaves())
-          }
+  private val cachedLeaves: List<Leaf<P>> by lazy {
+    buildList { collectLeaves(this) }
+  }
+
+  private fun collectBottomUp(out: MutableList<TreeNode<P>>) {
+    for (child in children) {
+      child.collectBottomUp(out)
+    }
+    out.add(this)
+  }
+
+  private fun collectDepthDown(out: MutableList<TreeNode<P>>) {
+    out.add(this)
+    for (child in children) {
+      child.collectDepthDown(out)
+    }
+  }
+
+  private fun collectLeaves(out: MutableList<Leaf<P>>) {
+    when (this) {
+      is Leaf -> out.add(this)
+      is Root,
+      is Branch -> {
+        for (child in children) {
+          child.collectLeaves(out)
         }
       }
     }
+  }
+
+  fun traverseBottomUp(): Sequence<TreeNode<P>> = cachedBottomUp.asSequence()
+
+  fun traverseDepthDown(): Sequence<TreeNode<P>> = cachedDepthDown.asSequence()
+
+  fun traverseLeaves(): Sequence<Leaf<P>> = cachedLeaves.asSequence()
 
   fun toPrettyString(
     prefix: String = "",
