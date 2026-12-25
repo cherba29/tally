@@ -29,56 +29,62 @@ class YamlDataParser {
     content: String,
     relativeFilePath: Path
   ): YamlData {
-    val result = try {
-      mapper.readValue(content, YamlData::class.java)
-    } catch (e: JsonProcessingException) {
-      val line = e.location?.lineNr?.takeIf { it > 0 }
-      val locationStr = if (line != null) ":$line" else ""
+    problemHandler.clear()
+    try {
+      val result = try {
+        mapper.readValue(content, YamlData::class.java)
+      } catch (e: JsonProcessingException) {
+        val line = e.location?.lineNr?.takeIf { it > 0 }
+        val locationStr = if (line != null) ":$line" else ""
 
-      // Clean core error message by stripping Jackson's verbose "at [Source: ...]" and "(through reference chain: ...)"
-      val rawMessage = e.originalMessage ?: e.message ?: "YAML processing error"
-      val coreMessage = rawMessage
-        .replace(Regex("""\n?\s*at \[Source:.*?\]""", RegexOption.DOT_MATCHES_ALL), "")
-        .replace(Regex("""\s*\(through reference chain:.*?\)$"""), "")
-        .trim()
+        // Clean core error message by stripping Jackson's verbose "at [Source: ...]" and "(through reference chain: ...)"
+        val rawMessage = e.originalMessage ?: e.message ?: "YAML processing error"
+        val coreMessage = rawMessage
+          .replace(Regex("""\n?\s*at \[Source:.*?\]""", RegexOption.DOT_MATCHES_ALL), "")
+          .replace(Regex("""\s*\(through reference chain:.*?\)$"""), "")
+          .trim()
 
-      val chain = if (e is JsonMappingException && e.path.isNotEmpty()) {
-        val fieldNames = e.path.mapNotNull { it.fieldName?.let { name -> "\"$name\"" } }
-        if (fieldNames.isNotEmpty()) {
-          fieldNames.joinToString("->")
+        val chain = if (e is JsonMappingException && e.path.isNotEmpty()) {
+          val fieldNames = e.path.mapNotNull { it.fieldName?.let { name -> "\"$name\"" } }
+          if (fieldNames.isNotEmpty()) {
+            fieldNames.joinToString("->")
+          } else {
+            e.path.mapNotNull { if (it.index >= 0) "[${it.index}]" else null }.joinToString("->")
+          }
         } else {
-          e.path.mapNotNull { if (it.index >= 0) "[${it.index}]" else null }.joinToString("->")
+          null
         }
-      } else {
-        null
-      }
 
-      val pathStr = if (!chain.isNullOrEmpty()) " at $chain" else ""
-      val message = "$coreMessage$pathStr while processing $relativeFilePath$locationStr"
-      logger.error { "Failed to parse $relativeFilePath$locationStr: $message" }
-      throw BudgetLoadingException(
-        message = message,
-        cause = e,
-        fileName = relativeFilePath.toString(),
-        lineNumber = line,
-        fieldPath = chain
-      )
-    } catch (e: Exception) {
-      logger.error { "Failed to parse $relativeFilePath: ${e.message}" }
-      val cleanMsg = (e.message ?: "YAML processing error")
-        .replace(Regex("""\n?\s*at \[Source:.*?\]""", RegexOption.DOT_MATCHES_ALL), "")
-        .replace(Regex("""\s*\(through reference chain:.*?\)$"""), "")
-        .trim()
-      throw BudgetLoadingException(
-        message = "$cleanMsg while processing $relativeFilePath",
-        cause = e,
-        fileName = relativeFilePath.toString()
-      )
+        val pathStr = if (!chain.isNullOrEmpty()) " at $chain" else ""
+        val message = "$coreMessage$pathStr while processing $relativeFilePath$locationStr"
+        logger.error { "Failed to parse $relativeFilePath$locationStr: $message" }
+        throw BudgetLoadingException(
+          message = message,
+          cause = e,
+          fileName = relativeFilePath.toString(),
+          lineNumber = line,
+          fieldPath = chain
+        )
+      } catch (e: Exception) {
+        logger.error { "Failed to parse $relativeFilePath: ${e.message}" }
+        val cleanMsg = (e.message ?: "YAML processing error")
+          .replace(Regex("""\n?\s*at \[Source:.*?\]""", RegexOption.DOT_MATCHES_ALL), "")
+          .replace(Regex("""\s*\(through reference chain:.*?\)$"""), "")
+          .trim()
+        throw BudgetLoadingException(
+          message = "$cleanMsg while processing $relativeFilePath",
+          cause = e,
+          fileName = relativeFilePath.toString()
+        )
+      }
+      val ignored = problemHandler.ignoredFields
+      if (ignored.isNotEmpty()) {
+        logger.warn { "Unknown ignored fields: $ignored in $relativeFilePath" }
+      }
+      return result
+    } finally {
+      problemHandler.clear()
     }
-    if (problemHandler.ignoredFields.isNotEmpty()) {
-      logger.warn { "Unknown ignored fields: ${problemHandler.ignoredFields} in $relativeFilePath" }
-    }
-    return result
   }
 
   companion object {

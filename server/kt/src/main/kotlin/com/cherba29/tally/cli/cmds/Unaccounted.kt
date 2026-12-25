@@ -17,7 +17,6 @@ import com.github.ajalt.clikt.parameters.types.boolean
 import com.github.ajalt.clikt.parameters.types.int
 import java.lang.IllegalStateException
 import kotlin.math.abs
-import kotlin.math.min
 
 class Unaccounted : CliktCommand() {
   override fun help(context: Context) = "List of periods with unaccounted balances."
@@ -39,7 +38,7 @@ class Unaccounted : CliktCommand() {
   )
   val includeProjected: Boolean by option(
     "--include-projected",
-    help = "Number of transactions to list"
+    help = "Include months with projected end balances"
   ).boolean().default(false)
   val limit: Int by option(
     "--limit",
@@ -78,20 +77,19 @@ class Unaccounted : CliktCommand() {
         }
       }
     }
-    unaccountedEntries.sortWith { a, b ->
-      if (a.statement.unaccounted != null && b.statement.unaccounted != null) {
-        abs(b.statement.unaccounted).compareTo(abs(a.statement.unaccounted))
-      } else if (a.statement.unaccounted == null) {
-        if (b.statement.unaccounted == null) {
-          b.statement.transactions.size - a.statement.transactions.size
+    unaccountedEntries.sortWith(
+      compareByDescending<UnaccountedEntry> { entry ->
+        val unaccounted = entry.statement.unaccounted
+        if (unaccounted != null) {
+          abs(unaccounted) / 100.0
+        } else {
+          val txCount = entry.statement.transactions.size
+          txCount.toDouble()
         }
-        abs((b.statement.unaccounted ?: 0) / 100).compareTo(a.statement.transactions.size)
-      } else {
-        b.statement.transactions.size
-          .compareTo(abs((a.statement.unaccounted) / 100))
-      }
-    }
-    for ((treeNode, statement) in unaccountedEntries.slice(0..<min(unaccountedEntries.size, limit))) {
+      }.thenByDescending { it.statement.unaccounted != null }
+        .thenByDescending { it.statement.transactions.size }
+    )
+    for ((treeNode, statement) in unaccountedEntries.take(limit)) {
       val unaccountedValue = if (statement.unaccounted != null && statement.unaccounted != 0L) {
         statement.unaccounted.asAmount().padStart(10)
       } else {

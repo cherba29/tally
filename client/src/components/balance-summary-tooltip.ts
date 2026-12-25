@@ -39,7 +39,7 @@ export class BalanceSummaryTooltip extends LitElement {
     `,
   ];
 
-  private __startMonth!: Month;
+  private __startMonth: Month | undefined = undefined;
   private __endMonth!: Month;
   private __statementEntries: StatementEntry[] = [];
   private __summary: GqlSummaryStatement | undefined = undefined;
@@ -51,12 +51,12 @@ export class BalanceSummaryTooltip extends LitElement {
   accountName: string = '';
 
   @property()
-  set startMonth(value: Month) {
+  set startMonth(value: Month | undefined) {
     const oldValue = this.__startMonth;
     this.__startMonth = value;
     this.requestUpdate('startMonth', oldValue);
   }
-  get startMonth() {
+  get startMonth(): Month | undefined {
     return this.__startMonth;
   }
 
@@ -168,7 +168,11 @@ export class BalanceSummaryTooltip extends LitElement {
           &times;
         </button>
         <span class="title">${this.accountName}</span>
-        <span class="meta-pill">${this.startMonth} &ndash; ${this.endMonth}</span>
+        <span class="meta-pill">${this.startMonth
+          ? html`${this.startMonth} &ndash; ${this.endMonth}`
+          : this.endMonth
+            ? html`All &ndash; ${this.endMonth}`
+            : html`&ndash;`}</span>
       </div>
       <div class="controls-bar">
         <period-buttons .currentMonth=${this.endMonth} @button-click=${this.switchView}></period-buttons>

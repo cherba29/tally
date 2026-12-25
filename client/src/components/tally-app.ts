@@ -851,7 +851,7 @@ export class TallyApp extends LitElement {
           const popupData: PopupMonthSummaryData = {
             kind: 'summary',
             accountName,
-            startMonth: startMonth ?? endMonth,
+            startMonth,
             endMonth: endMonth,
             summary: summary.total ?? undefined,
             statements: (summary.statements || []).map((stmt) => ({

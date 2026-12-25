@@ -630,4 +630,50 @@ class TreeNodeTest : DescribeSpec({
       )
     }
   }
+
+  describe("path-scoped equality and empty traversal") {
+    it("distinguishes same-named leaves and branches under different owners") {
+      val tree = root("root") {
+        branch("alice", "a") {
+          branch("internal", "ai") {
+            leaf("checking", "ac")
+          }
+        }
+        branch("bob", "b") {
+          branch("internal", "bi") {
+            leaf("checking", "bc")
+          }
+        }
+      }
+      val aliceBranch = tree[listOf("alice", "internal")]!!
+      val bobBranch = tree[listOf("bob", "internal")]!!
+      val aliceLeaf = tree[listOf("alice", "internal", "checking")]!!
+      val bobLeaf = tree[listOf("bob", "internal", "checking")]!!
+
+      (aliceLeaf == bobLeaf) shouldBe false
+      (aliceBranch == bobBranch) shouldBe false
+
+      val map = mapOf(
+        aliceBranch to "alice-branch",
+        bobBranch to "bob-branch",
+        aliceLeaf to "alice-leaf",
+        bobLeaf to "bob-leaf"
+      )
+      map.size shouldBe 4
+      map[aliceLeaf] shouldBe "alice-leaf"
+      map[bobLeaf] shouldBe "bob-leaf"
+      map[aliceBranch] shouldBe "alice-branch"
+      map[bobBranch] shouldBe "bob-branch"
+    }
+
+    it("traverseLeaves returns empty sequence for empty root and empty branch") {
+      val emptyRoot = root("empty") {}
+      emptyRoot.traverseLeaves().toList() shouldBe emptyList()
+
+      val emptyBranchTree = root("root") {
+        branch("emptyBranch", "eb") {}
+      }
+      emptyBranchTree.traverseLeaves().toList() shouldBe emptyList()
+    }
+  }
 })

@@ -6,9 +6,13 @@ import com.fasterxml.jackson.databind.JsonDeserializer
 import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler
 
 class CustomProblemHandler : DeserializationProblemHandler() {
-  private val yamlIgnoredFields = mutableSetOf<String>()
+  private val yamlIgnoredFields = ThreadLocal.withInitial { mutableSetOf<String>() }
 
-  val ignoredFields: List<String> get() = yamlIgnoredFields.sorted()
+  val ignoredFields: List<String> get() = yamlIgnoredFields.get().sorted()
+
+  fun clear() {
+    yamlIgnoredFields.get().clear()
+  }
 
   override fun handleUnknownProperty(
     ctxt: DeserializationContext,
@@ -18,7 +22,7 @@ class CustomProblemHandler : DeserializationProblemHandler() {
     propertyName: String?
   ): Boolean {
     if (propertyName != null) {
-      yamlIgnoredFields.add(p.parsingContext.pathAsPointer(false).toString())
+      yamlIgnoredFields.get().add(p.parsingContext.pathAsPointer(false).toString())
     }
     p.skipChildren() // Skip the unknown property's value
     return true // Mark as handled

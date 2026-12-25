@@ -127,5 +127,32 @@ class ReportTest : DescribeSpec({
         "End Projected,Inflows,OutFlows,Income,Expense,Transfers,Unaccounted\n"
       result.statusCode shouldBe 0
     }
+
+    it("outputs accurate Closed flag and empty string for null unaccounted") {
+      val tallyPath = tempdir("tally-", keepOnFailure = false).toPath()
+      (tallyPath / "file2.yaml").createFile().writeText(
+        """
+        name: test-account
+        owner: [someone]
+        path: [internal]
+        opened_on: Mar2019
+        closed_on: Mar2019
+        balances:
+          - { grp: Mar2019, date: 2019-03-01, camt: 100.00 }
+        """.trimIndent()
+      )
+
+      val result = Report().test(
+        listOf("test-account", "--start-month=Mar2019", "--end-month=Apr2019", "--tally-path=$tallyPath")
+      )
+      result.stderr shouldBe ""
+      result.statusCode shouldBe 0
+      val lines = result.stdout.trimEnd().lines()
+      // Header + Mar2019 (open -> Closed=F) + Apr2019 (closed -> Closed=T), null unaccounted -> empty string (not "null")
+      val marRow = lines.single { it.contains(",2019,3,") }.split(",")
+      marRow[5] shouldBe "F"
+      marRow.last() shouldBe ""
+      lines.none { it.endsWith(",null") } shouldBe true
+    }
   }
 })

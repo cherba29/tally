@@ -3,7 +3,6 @@ package com.cherba29.tally.core
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format.MonthNames.Companion.ENGLISH_ABBREVIATED
 import kotlinx.datetime.number
-import kotlin.math.absoluteValue
 
 enum class MonthName {
   JAN,
@@ -33,8 +32,8 @@ data class Month(val year: Int, val month: Int) : Comparable<Month> {
 
   fun next(amount: Int = 1): Month {
     val months = year * 12 + month + amount
-    val nextMonth = months % 12
-    return Month((months - nextMonth) / 12, nextMonth)
+    val nextMonth = months.mod(12)
+    return Month(months.floorDiv(12), nextMonth)
   }
 
   operator fun inc(): Month = next(1)
@@ -237,7 +236,7 @@ class MonthRange(
    */
   override fun isEmpty(): Boolean = first > last
 
-  val size: Int = (last - first + 1).absoluteValue
+  val size: Int = if (isEmpty()) 0 else last - first + 1
 
   override fun equals(other: Any?): Boolean =
     other is MonthRange && (

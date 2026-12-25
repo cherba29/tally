@@ -78,12 +78,12 @@ class Transactions : CliktCommand() {
     }
     echo("Date,Amount,From,To,Description")
     for ((accountName, accountEntries) in entries) {
-      for ((targetTreeNode, balance, description) in accountEntries.slice(0..limit)) {
+      for ((targetTreeNode, balance, description) in accountEntries.take(limit)) {
         val amount = balance.amount
         echo(
           "${balance.date},${amount.asAmount().padStart(8)}, ${
             accountName.padEnd(20)
-          },${targetTreeNode.name},${description ?: ""}\n"
+          },${targetTreeNode.name},${description ?: ""}"
         )
       }
     }

@@ -34,15 +34,22 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
     override val children: List<TreeNode<P>> = ParentList(this).apply(createChildren)
     override val nLeaves: Int by lazy { children.sumOf { it.nLeaves } }
 
-    override fun get(id: String): TreeNode<P>? = children.firstOrNull { it.name == id }
+    private val childrenByName: Map<String, TreeNode<P>> = buildMap(children.size) {
+      for (child in children) {
+        putIfAbsent(child.name, child)
+      }
+    }
+    private val cachedHashCode: Int by lazy { name.hashCode() * 31 + children.hashCode() }
+
+    override fun get(id: String): TreeNode<P>? = childrenByName[id]
 
     override fun equals(other: Any?): Boolean {
       if (this === other) return true // Referential check
-      if (other !is Root<P>) return false // Type check
-      return children == other.children
+      if (other !is Root<*>) return false // Type check
+      return name == other.name && children == other.children
     }
 
-    override fun hashCode(): Int = name.hashCode() * 31 + children.hashCode()
+    override fun hashCode(): Int = cachedHashCode
 
     override fun toString(): String = "root { ${children.joinToString { it.toString() }} }"
   }
@@ -56,15 +63,22 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
     override val children: List<TreeNode<P>> = ParentList(this).apply(createChildren)
     override val nLeaves: Int by lazy { children.sumOf { it.nLeaves } }
 
-    override fun get(id: String): TreeNode<P>? = children.firstOrNull { it.name == id }
+    private val childrenByName: Map<String, TreeNode<P>> = buildMap(children.size) {
+      for (child in children) {
+        putIfAbsent(child.name, child)
+      }
+    }
+    private val cachedHashCode: Int by lazy { path.hashCode() * 31 + children.hashCode() }
+
+    override fun get(id: String): TreeNode<P>? = childrenByName[id]
 
     override fun equals(other: Any?): Boolean {
       if (this === other) return true // Referential check
-      if (other !is Branch<P>) return false // Type check
-      return name == other.name && children == other.children
+      if (other !is Branch<*>) return false // Type check
+      return path == other.path && children == other.children
     }
 
-    override fun hashCode(): Int = name.hashCode() * 31 + children.hashCode()
+    override fun hashCode(): Int = cachedHashCode
 
     override fun toString(): String = "$name { ${children.joinToString { it.toString() }} }"
   }
@@ -81,13 +95,15 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
 
     override fun toString() = name
 
+    private val cachedHashCode: Int by lazy { path.hashCode() }
+
     override fun equals(other: Any?): Boolean {
       if (this === other) return true // Referential check
-      if (other !is Leaf<P>) return false // Type check
-      return name == other.name
+      if (other !is Leaf<*>) return false // Type check
+      return path == other.path
     }
 
-    override fun hashCode(): Int = name.hashCode()
+    override fun hashCode(): Int = cachedHashCode
   }
 
   abstract override fun get(id: String): TreeNode<P>?
@@ -95,9 +111,15 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
   override operator fun get(path: List<String>): TreeNode<P>? =
     if (path.isEmpty()) this else get(path.first())?.get(path.subList(1, path.size))
 
-  override val top: TreeNode<P> get() = if (parent?.parent == null) this else parent!!.top
+  override val top: TreeNode<P> by lazy {
+    val p = parent
+    if (p?.parent == null) this else p.top
+  }
 
-  override val path: List<String> by lazy { if (parent == null || name.isEmpty()) listOf() else parent!!.path + name }
+  override val path: List<String> by lazy {
+    val p = parent
+    if (p == null || name.isEmpty()) listOf() else p.path + name
+  }
   val pathString: String by lazy { path.joinToString("/") }
 
   fun traverseBottomUp(): Sequence<TreeNode<P>> =
@@ -118,11 +140,13 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
 
   fun traverseLeaves(): Sequence<Leaf<P>> =
     sequence {
-      if (children.isEmpty()) {
-        yield(this@TreeNode as Leaf<P>)
-      } else {
-        for (child in children) {
-          yieldAll(child.traverseLeaves())
+      when (this@TreeNode) {
+        is Leaf -> yield(this@TreeNode)
+        is Root,
+        is Branch -> {
+          for (child in children) {
+            yieldAll(child.traverseLeaves())
+          }
         }
       }
     }

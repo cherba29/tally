@@ -71,5 +71,51 @@ class TransactionsTest : DescribeSpec({
       result.stdout shouldBe "Date,Amount,From,To,Description\n"
       result.statusCode shouldBe 0
     }
+
+    it("lists transactions without crashing when count is smaller than limit and respects limit") {
+      val tallyPath = tempdir("tally-", keepOnFailure = false).toPath()
+      (tallyPath / "acct1.yaml").createFile().writeText(
+        """
+        name: checking
+        owner: [someone]
+        path: [internal]
+        opened_on: Mar2019
+        balances:
+          - { grp: Mar2019, date: 2019-03-01, camt: 100.00 }
+          - { grp: Apr2019, date: 2019-04-01, camt: 70.00 }
+        transfers_to:
+          groceries:
+            - { grp: Mar2019, date: 2019-03-05, camt: 10.00, desc: "Apples" }
+            - { grp: Mar2019, date: 2019-03-10, camt: 20.00, desc: "Bread" }
+        """.trimIndent()
+      )
+      (tallyPath / "acct2.yaml").createFile().writeText(
+        """
+        name: groceries
+        owner: [someone]
+        path: [external]
+        opened_on: Mar2019
+        """.trimIndent()
+      )
+
+      val fullResult = Transactions().test(
+        listOf("checking", "--start-month=Mar2019", "--end-month=Mar2019", "--tally-path=$tallyPath")
+      )
+      fullResult.stderr shouldBe ""
+      fullResult.statusCode shouldBe 0
+      fullResult.stdout shouldBe
+        "Date,Amount,From,To,Description\n" +
+        "2019-03-05,  -10.00, checking            ,groceries,Apples\n" +
+        "2019-03-10,  -20.00, checking            ,groceries,Bread\n"
+
+      val limitedResult = Transactions().test(
+        listOf("checking", "--start-month=Mar2019", "--end-month=Mar2019", "--limit=1", "--tally-path=$tallyPath")
+      )
+      limitedResult.stderr shouldBe ""
+      limitedResult.statusCode shouldBe 0
+      limitedResult.stdout shouldBe
+        "Date,Amount,From,To,Description\n" +
+        "2019-03-05,  -10.00, checking            ,groceries,Apples\n"
+    }
   }
 })

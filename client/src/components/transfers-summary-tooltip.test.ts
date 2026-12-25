@@ -183,4 +183,17 @@ describe('TransferSummaryTooltip component', () => {
     const updatedTransform = rule.getAttribute('transform');
     expect(updatedTransform).to.be.a('string');
   });
+
+  it('renders empty without throwing when months array is empty', async () => {
+    const element = await fixture<TransfersSummaryTooltip>(
+      html`<transfers-summary-tooltip
+        .accountPath=${'john/internal/test-account1'}
+        .months=${[]}
+        .monthlyData=${[]}
+      ></transfers-summary-tooltip>`
+    );
+
+    expect(element.shadowRoot!.querySelector('table')).to.equal(null);
+    expect(element.shadowRoot!.querySelector('period-buttons')).to.equal(null);
+  });
 });

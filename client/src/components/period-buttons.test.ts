@@ -103,11 +103,11 @@ describe('PeriodButtons component', () => {
     await element.updateComplete;
     expect(getActiveKey()).to.equal('YTD');
 
-    // YEAR_MAX highlights Max button
+    // YEAR_MAX highlights Max button and emits undefined startMonth for full history
     const maxBtn = element.shadowRoot!.querySelector<HTMLButtonElement>('[key="YEAR_MAX"]')!;
     setTimeout(() => maxBtn.click());
     const maxEvent = await oneEvent(element, 'button-click');
-    expect(maxEvent.detail.startMonth.toString()).to.equal('Aug2026');
+    expect(maxEvent.detail.startMonth).to.equal(undefined);
     expect(maxEvent.detail.endMonth.toString()).to.equal('Aug2026');
     await element.updateComplete;
     expect(getActiveKey()).to.equal('YEAR_MAX');

@@ -516,5 +516,21 @@ class MonthTest : DescribeSpec({
         range + FEB / 2026 shouldBe FEB / 2026..APR / 2026
       }
     }
+
+    describe("edge cases") {
+      it("next and previous handle negative month totals across year 0") {
+        Month(0, 0).previous(1) shouldBe Month(-1, 11)
+        Month(0, 0).next(-13) shouldBe Month(-2, 11)
+        Month(-1, 11).next(1) shouldBe Month(0, 0)
+      }
+
+      it("MonthRange size is zero for reversed empty ranges") {
+        (MAY / 2025..JAN / 2025).size shouldBe 0
+        (MAR / 2026..FEB / 2026).size shouldBe 0
+        MonthRange.EMPTY.size shouldBe 0
+        (JAN / 2025..MAY / 2025).size shouldBe 5
+        (JAN / 2025..JAN / 2025).size shouldBe 1
+      }
+    }
   }
 })

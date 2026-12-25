@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Order-independent fingerprint of canonical transfers used to skip recurring recomputation
@@ -49,7 +50,7 @@ data class Budget(
     transfersFingerprint = null
   )
 
-  private val isClosedCache = mutableMapOf<TreeNode<Profile>, MutableMap<Month, Boolean>>()
+  private val isClosedCache = ConcurrentHashMap<TreeNode<Profile>, ConcurrentHashMap<Month, Boolean>>()
 
   /**
    * Suspends until the recurring transaction index is ready without blocking a thread.
@@ -76,17 +77,18 @@ data class Budget(
   fun isClosed(
     treeNode: TreeNode<Profile>,
     month: Month
-  ): Boolean =
-    isClosedCache.getOrPut(treeNode) { mutableMapOf() }.getOrPut(month) {
-      when (treeNode) {
-        is TreeNode.Leaf -> treeNode.data.account?.isClosed(month)
-          ?: throw IllegalStateException("No matching account for $treeNode")
-        is TreeNode.Root,
-        is TreeNode.Branch -> {
-          treeNode.children.all { isClosed(it, month) }
-        }
-      }
+  ): Boolean {
+    val nodeCache = isClosedCache.computeIfAbsent(treeNode) { ConcurrentHashMap() }
+    nodeCache[month]?.let { return it }
+    val closed = when (treeNode) {
+      is TreeNode.Leaf -> treeNode.data.account?.isClosed(month)
+        ?: throw IllegalStateException("No matching account for $treeNode")
+      is TreeNode.Root,
+      is TreeNode.Branch -> treeNode.children.all { isClosed(it, month) }
     }
+    nodeCache[month] = closed
+    return closed
+  }
 
   companion object {
     internal val EMPTY_RECURRING_DEFERRED: Deferred<RecurringTransactionIndex> =

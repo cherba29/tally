@@ -233,7 +233,7 @@ export class TransfersSummaryTooltip extends LitElement {
   }
 
   override render() {
-    if (!this.months) {
+    if (!this.months || this.months.length === 0) {
       return nothing;
     }
     return html`

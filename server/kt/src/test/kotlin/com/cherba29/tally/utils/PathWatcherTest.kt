@@ -8,12 +8,20 @@ import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.longs.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.longs.shouldBeLessThan
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
+import java.nio.file.ClosedWatchServiceException
 import java.nio.file.Paths
+import java.nio.file.StandardWatchEventKinds
+import java.nio.file.WatchEvent
+import java.nio.file.WatchKey
+import java.nio.file.WatchService
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createFile
 import kotlin.io.path.deleteIfExists
@@ -371,6 +379,67 @@ class PathWatcherTest : DescribeSpec({
 
       ignorePathRegex.containsMatchIn("credit_card/Citi_Double.yaml") shouldBe false
       ignorePathRegex.containsMatchIn("credit_card\\Citi_Double.yaml") shouldBe false
+    }
+  }
+
+  describe("overflow and resource handling") {
+    it("rescans on OVERFLOW event with null context without crashing") {
+      val folder = tempdir("tally-overflow-", keepOnFailure = false).toPath()
+      (folder / "file.yaml").createFile().writeText("name: test\n")
+
+      val overflowEvent = mockk<WatchEvent<Any>>()
+      every { overflowEvent.kind() } returns StandardWatchEventKinds.OVERFLOW
+      every { overflowEvent.context() } returns null
+      every { overflowEvent.count() } returns 1
+
+      val fakeKey = mockk<WatchKey>(relaxed = true)
+      every { fakeKey.pollEvents() } returns listOf(overflowEvent)
+      every { fakeKey.reset() } returns true
+
+      val takeCount = AtomicInteger(0)
+      val fakeWatcher = mockk<WatchService>(relaxed = true)
+      every { fakeWatcher.take() } answers {
+        if (takeCount.getAndIncrement() == 0) {
+          fakeKey
+        } else {
+          throw ClosedWatchServiceException()
+        }
+      }
+
+      turbineScope {
+        val flow = folder
+          .watchedEventFlowInternal(
+            coalesceDelay = 0.milliseconds,
+            watchServiceFactory = { fakeWatcher },
+            registerPath = { _, _ -> fakeKey }
+          ) { true }
+          .testIn(backgroundScope)
+
+        // Initial scan
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.ADD)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = null, WatchResult.Action.REPROCESS)
+
+        // OVERFLOW triggers REMOVE_ALL followed by full rescan
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = null, WatchResult.Action.REMOVE_ALL)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = Paths.get("file.yaml"), WatchResult.Action.ADD)
+        flow.awaitItem() shouldBe WatchResult(folder, relativePath = null, WatchResult.Action.REPROCESS)
+        flow.awaitComplete()
+      }
+    }
+
+    it("does not allocate a WatchService for a non-existent directory") {
+      var factoryCalled = false
+      val missing = Paths.get("tmp/tally-does-not-exist-987654")
+      val emitted = missing
+        .watchedEventFlowInternal(
+          watchServiceFactory = {
+            factoryCalled = true
+            mockk(relaxed = true)
+          }
+        ) { true }
+        .toList()
+      emitted shouldBe emptyList()
+      factoryCalled shouldBe false
     }
   }
 })

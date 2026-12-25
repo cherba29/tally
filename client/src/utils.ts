@@ -22,7 +22,7 @@ export interface SecondaryPopupData {
 export interface PopupMonthSummaryData {
   kind: 'summary';
   accountName: string;
-  startMonth: Month;
+  startMonth: Month | undefined;
   endMonth: Month;
   summary?: GqlSummaryStatement;
   statements?: StatementEntry[];

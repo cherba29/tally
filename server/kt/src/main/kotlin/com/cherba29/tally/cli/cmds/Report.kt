@@ -54,7 +54,7 @@ class Report : CliktCommand() {
         stmtAccount.openedOn.toString(),
         stmtAccount.closedOn?.toString() ?: "",
         if (accountNode.data.isExternal) "T" else "F",
-        if (!stmtAccount.isClosed(month)) "T" else "F",
+        if (stmtAccount.isClosed(month)) "T" else "F",
         month.year.toString(),
         (month.month + 1).toString(),
         transactionStatement.startBalance?.amount?.asAmount() ?: "",
@@ -74,7 +74,7 @@ class Report : CliktCommand() {
         transactionStatement.income.asAmount(),
         transactionStatement.totalPayments.asAmount(),
         transactionStatement.totalTransfers.asAmount(),
-        transactionStatement.unaccounted?.asAmount()
+        transactionStatement.unaccounted?.asAmount() ?: ""
       )
       echo(row.joinToString(","))
     }

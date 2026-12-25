@@ -1,5 +1,8 @@
 package com.cherba29.tally.data.yaml
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.cherba29.tally.core.MonthName.JUL
 import com.cherba29.tally.core.MonthName.JUN
 import com.cherba29.tally.data.BudgetLoadingException
@@ -8,6 +11,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.datetime.LocalDate
+import org.slf4j.LoggerFactory
 import java.lang.IllegalArgumentException
 import java.nio.file.Paths
 
@@ -244,6 +248,33 @@ class YamlDataParserTest : DescribeSpec({
       }
       exception.message shouldContain "Text '20200101' could not be parsed"
       exception.message shouldContain "while processing path/file.yaml"
+    }
+
+    it("does not leak unknown ignored fields across subsequent files") {
+      val parser = YamlDataParser()
+      val logbackLogger = LoggerFactory.getLogger(YamlDataParser::class.java) as Logger
+      val appender = ListAppender<ILoggingEvent>().apply { start() }
+      logbackLogger.addAppender(appender)
+      try {
+        parser.parseContent(
+          """
+          name: file-one
+          bogus_field: 123
+          """.trimIndent(),
+          Paths.get("file1.yaml")
+        )
+        parser.parseContent(
+          """
+          name: file-two
+          """.trimIndent(),
+          Paths.get("file2.yaml")
+        )
+        val warnings = appender.list.map { it.formattedMessage }
+        warnings.count { it.contains("Unknown ignored fields") } shouldBe 1
+        warnings.single { it.contains("Unknown ignored fields") } shouldContain "file1.yaml"
+      } finally {
+        logbackLogger.detachAppender(appender)
+      }
     }
   }
 })

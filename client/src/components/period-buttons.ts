@@ -115,7 +115,7 @@ export class PeriodButtons extends LitElement {
     this.dispatchEvent(
       new CustomEvent('button-click', {
         detail: {
-          startMonth: startMonth ?? this.currentMonth,
+          startMonth,
           endMonth: this.currentMonth,
         },
       })

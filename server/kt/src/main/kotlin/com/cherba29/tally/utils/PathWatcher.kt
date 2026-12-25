@@ -13,7 +13,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -119,167 +118,110 @@ fun Path.watchedEventFlow(
   maxSettleWait: Duration = DEFAULT_MAX_SETTLE_WAIT,
   emptyFileGracePeriod: Duration = DEFAULT_EMPTY_FILE_GRACE_PERIOD,
   filePathFilter: (Path) -> Boolean
+): Flow<WatchResult> =
+  watchedEventFlowInternal(
+    coalesceDelay = coalesceDelay,
+    settleCheckInterval = settleCheckInterval,
+    maxSettleWait = maxSettleWait,
+    emptyFileGracePeriod = emptyFileGracePeriod,
+    watchServiceFactory = { FileSystems.getDefault().newWatchService() },
+    filePathFilter = filePathFilter
+  )
+
+internal fun Path.watchedEventFlowInternal(
+  coalesceDelay: Duration = defaultWatchTimingForOs().coalesceDelay,
+  settleCheckInterval: Duration = defaultWatchTimingForOs().settleCheckInterval,
+  maxSettleWait: Duration = DEFAULT_MAX_SETTLE_WAIT,
+  emptyFileGracePeriod: Duration = DEFAULT_EMPTY_FILE_GRACE_PERIOD,
+  watchServiceFactory: () -> WatchService = { FileSystems.getDefault().newWatchService() },
+  registerPath: (Path, WatchService) -> WatchKey = { dir, ws -> dir.register(ws, *eventsToWatch) },
+  filePathFilter: (Path) -> Boolean
 ): Flow<WatchResult> {
-  val watcher: WatchService = FileSystems.getDefault().newWatchService()
   val watchedPath = try {
     this.toRealPath() // walk below does not work for relative paths.
   } catch (_: IOException) {
     return flowOf() // Return empty flow if path does not exist.
   }
-  val watchKeyToFolderMap = mutableMapOf<WatchKey, Path>()
-  val watchedFolders = mutableSetOf<Path>()
-
-  withMdcLogContext("path-watcher") {
-    logger.info { "Registering all paths under $watchedPath" }
-    watchedPath
-      .walk(PathWalkOption.INCLUDE_DIRECTORIES)
-      .filter {
-        it.isDirectory() && !ignorePathRegex.containsMatchIn(it.pathString)
-      }.associateTo(watchKeyToFolderMap) {
-        logger.info { "Registering $it" }
-        val relative = watchedPath.relativize(it)
-        watchedFolders.add(relative)
-        it.register(watcher, *eventsToWatch) to relative
-      }
-  }
-  val rootKey = watchKeyToFolderMap.entries.firstOrNull { it.value == Path.of("") }?.key
-
-  // Stores references to active background checks to avoid spawning duplicate coroutines for the same file
-  val activeChecks = ConcurrentHashMap<Path, Job>()
-  // Create a scope specifically for handling background file-settling tasks
-  val watcherScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + LogContext("path-settle"))
   val rootPath = this
-  // Keep track of watched files so that when directory is deleted,
-  // delete events can be sent for all files within directory.
-  val watchedFiles = ConcurrentHashMap.newKeySet<Path>()
   return channelFlow {
     withContext(LogContext("path-watcher")) {
-      fun scheduleFileSettle(
-        fullPath: Path,
-        filePath: Path
-      ) {
-        val file = fullPath.toFile()
-        if (!file.exists() || !file.isFile) return
-        // Cancel any in-flight settle check for this file and restart the timer (Debounce/Settle).
-        activeChecks[fullPath]?.cancel()
+      val watcher: WatchService = watchServiceFactory()
+      val watchKeyToFolderMap = mutableMapOf<WatchKey, Path>()
+      val watchedFolders = mutableSetOf<Path>()
+      // Stores references to active background checks to avoid spawning duplicate coroutines for the same file
+      val activeChecks = ConcurrentHashMap<Path, Job>()
+      // Create a scope specifically for handling background file-settling tasks
+      val watcherScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + LogContext("path-settle"))
+      // Keep track of watched files so that when directory is deleted,
+      // delete events can be sent for all files within directory.
+      val watchedFiles = ConcurrentHashMap.newKeySet<Path>()
 
-        val checkJob = watcherScope.launch(start = CoroutineStart.LAZY) {
-          val selfJob = coroutineContext[Job]
-          try {
-            if (waitForFileToSettle(file, settleCheckInterval, maxSettleWait, emptyFileGracePeriod)) {
-              watchedFiles.add(filePath)
-              send(WatchResult(rootPath, filePath, WatchResult.Action.REPROCESS))
-            }
-          } finally {
-            if (selfJob != null) {
-              activeChecks.remove(fullPath, selfJob)
+      try {
+        logger.info { "Registering all paths under $watchedPath" }
+        watchedPath
+          .walk(PathWalkOption.INCLUDE_DIRECTORIES)
+          .filter {
+            it.isDirectory() && !ignorePathRegex.containsMatchIn(it.pathString)
+          }.associateTo(watchKeyToFolderMap) {
+            logger.info { "Registering $it" }
+            val relative = watchedPath.relativize(it)
+            watchedFolders.add(relative)
+            registerPath(it, watcher) to relative
+          }
+        val rootKey = watchKeyToFolderMap.entries.firstOrNull { it.value == Path.of("") }?.key
+
+        fun scheduleFileSettle(
+          fullPath: Path,
+          filePath: Path
+        ) {
+          val file = fullPath.toFile()
+          if (!file.exists() || !file.isFile) return
+          // Cancel any in-flight settle check for this file and restart the timer (Debounce/Settle).
+          activeChecks[fullPath]?.cancel()
+
+          val checkJob = watcherScope.launch(start = CoroutineStart.LAZY) {
+            val selfJob = coroutineContext[Job]
+            try {
+              if (waitForFileToSettle(file, settleCheckInterval, maxSettleWait, emptyFileGracePeriod)) {
+                watchedFiles.add(filePath)
+                send(WatchResult(rootPath, filePath, WatchResult.Action.REPROCESS))
+              }
+            } finally {
+              if (selfJob != null) {
+                activeChecks.remove(fullPath, selfJob)
+              }
             }
           }
+          activeChecks[fullPath] = checkJob
+          checkJob.start()
         }
-        activeChecks[fullPath] = checkJob
-        checkJob.start()
-      }
 
-      // Emit existing files.
-      scan(filePathFilter).forEach {
-        if (it.relativePath != null) {
-          watchedFiles.add(it.relativePath)
-        }
-        send(it)
-      }
-
-      while (currentCoroutineContext().isActive) {
-        val key: WatchKey = try {
-          runInterruptible(Dispatchers.IO) {
-            logger.info { "Waiting for changes to $watchedPath" }
-            watcher.take()
+        // Emit existing files.
+        scan(filePathFilter).forEach {
+          if (it.relativePath != null) {
+            watchedFiles.add(it.relativePath)
           }
-        } catch (_: ClosedWatchServiceException) {
-          break
+          send(it)
         }
-        val updatedFolderPath = watchKeyToFolderMap[key]
-        // Brief delay to let OS queue multipart flush events into the same pollEvents() batch.
-        if (coalesceDelay.isPositive()) {
-          delay(coalesceDelay)
-        }
-        if (updatedFolderPath != null) {
-          for (event in key.pollEvents()) {
-            val filePath = updatedFolderPath / (event.context() as Path) // Relative to watched root path.
-            if (ignorePathRegex.containsMatchIn(filePath.pathString)) {
-              continue
+
+        while (currentCoroutineContext().isActive) {
+          val key: WatchKey = try {
+            runInterruptible(Dispatchers.IO) {
+              logger.info { "Waiting for changes to $watchedPath" }
+              watcher.take()
             }
-            val isWatchedFolder = filePath in watchedFolders || watchedFolders.any { it.startsWith(filePath) }
-            logger.info { "$ANSI_YELLOW$filePath$ANSI_RESET for event ${event.kind()} count=${event.count()}" }
-            when (event.kind()) {
-              StandardWatchEventKinds.ENTRY_CREATE -> {
-                val fullPath = watchedPath / filePath
-                if (fullPath.isDirectory()) {
-                  logger.info { "Registering new directory $fullPath" }
-                  fullPath
-                    .walk(PathWalkOption.INCLUDE_DIRECTORIES)
-                    .filter {
-                      it.isDirectory() && !ignorePathRegex.containsMatchIn(it.pathString)
-                    }.forEach {
-                      val relative = watchedPath.relativize(it)
-                      val dirKey = withContext(Dispatchers.IO) {
-                        it.register(watcher, *eventsToWatch)
-                      }
-                      watchKeyToFolderMap[dirKey] = relative
-                      watchedFolders.add(relative)
-                    }
-                  // We added new directory, it can already contain files in it, so scan and emit them.
-                  fullPath.scan(filePathFilter).forEach {
-                    if (it.relativePath != null) {
-                      val relativeFile = filePath / it.relativePath
-                      watchedFiles.add(relativeFile)
-                      send(WatchResult(rootPath, relativeFile, WatchResult.Action.ADD))
-                    } else { // Emit end of scan event.
-                      send(WatchResult(rootPath, null, WatchResult.Action.REPROCESS))
-                    }
-                  }
-                } else if (filePathFilter(filePath)) {
-                  // Settle newly created files too so Windows/macOS writers release locks and finish
-                  // flushing, and create + immediate modify events coalesce into one REPROCESS.
-                  scheduleFileSettle(fullPath, filePath)
-                }
-              }
-              StandardWatchEventKinds.ENTRY_DELETE -> {
-                val fullPath = watchedPath / filePath
-                if (isWatchedFolder) {
-                  logger.info { "Handling directory delete for $ANSI_YELLOW$fullPath$ANSI_RESET" }
-                  val keysToCancel = watchKeyToFolderMap.filter {
-                    it.value == filePath || it.value.startsWith(filePath)
-                  }
-                  for ((k, _) in keysToCancel) {
-                    k.cancel()
-                    watchKeyToFolderMap.remove(k)
-                  }
-                  watchedFolders.removeIf { it == filePath || it.startsWith(filePath) }
-
-                  val checksToCancel = activeChecks.filter { it.key.startsWith(fullPath) }
-                  for ((p, job) in checksToCancel) {
-                    job.cancel()
-                    activeChecks.remove(p, job)
-                  }
-
-                  val filesToRemove = watchedFiles.filter { it.startsWith(filePath) }
-                  for (file in filesToRemove) {
-                    watchedFiles.remove(file)
-                    send(WatchResult(rootPath, file, WatchResult.Action.REMOVE))
-                  }
-                } else if (filePathFilter(filePath)) {
-                  activeChecks.remove(fullPath)?.cancel()
-                  watchedFiles.remove(filePath)
-                  send(WatchResult(rootPath, filePath, WatchResult.Action.REMOVE))
-                }
-              }
-              StandardWatchEventKinds.ENTRY_MODIFY -> {
-                if (filePathFilter(filePath)) {
-                  scheduleFileSettle(watchedPath / filePath, filePath)
-                }
-              }
-              StandardWatchEventKinds.OVERFLOW -> {
-                // This can happen if watcher event queue gets overflows. In that case just rescan everything.
+          } catch (_: ClosedWatchServiceException) {
+            break
+          }
+          val updatedFolderPath = watchKeyToFolderMap[key]
+          // Brief delay to let OS queue multipart flush events into the same pollEvents() batch.
+          if (coalesceDelay.isPositive()) {
+            delay(coalesceDelay)
+          }
+          if (updatedFolderPath != null) {
+            for (event in key.pollEvents()) {
+              if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
+                // This can happen if watcher event queue overflows. In that case just rescan everything.
                 logger.warn { "Filesystem event overflow at $rootPath, rescanning..." }
                 send(WatchResult(rootPath, null, WatchResult.Action.REMOVE_ALL))
                 watchedFiles.clear()
@@ -289,30 +231,107 @@ fun Path.watchedEventFlow(
                   }
                   send(it)
                 }
+                continue
               }
-              else -> {
-                throw IllegalStateException("Unknown event ${event.kind()} for $filePath")
+              val contextPath = event.context() as? Path ?: continue
+              val filePath = updatedFolderPath / contextPath // Relative to watched root path.
+              if (ignorePathRegex.containsMatchIn(filePath.pathString)) {
+                continue
+              }
+              val isWatchedFolder = filePath in watchedFolders || watchedFolders.any { it.startsWith(filePath) }
+              logger.info { "$ANSI_YELLOW$filePath$ANSI_RESET for event ${event.kind()} count=${event.count()}" }
+              when (event.kind()) {
+                StandardWatchEventKinds.ENTRY_CREATE -> {
+                  val fullPath = watchedPath / filePath
+                  if (fullPath.isDirectory()) {
+                    logger.info { "Registering new directory $fullPath" }
+                    fullPath
+                      .walk(PathWalkOption.INCLUDE_DIRECTORIES)
+                      .filter {
+                        it.isDirectory() && !ignorePathRegex.containsMatchIn(it.pathString)
+                      }.forEach {
+                        val relative = watchedPath.relativize(it)
+                        val dirKey = withContext(Dispatchers.IO) {
+                          registerPath(it, watcher)
+                        }
+                        watchKeyToFolderMap[dirKey] = relative
+                        watchedFolders.add(relative)
+                      }
+                    // We added new directory, it can already contain files in it, so scan and emit them.
+                    fullPath.scan(filePathFilter).forEach {
+                      if (it.relativePath != null) {
+                        val relativeFile = filePath / it.relativePath
+                        watchedFiles.add(relativeFile)
+                        send(WatchResult(rootPath, relativeFile, WatchResult.Action.ADD))
+                      } else { // Emit end of scan event.
+                        send(WatchResult(rootPath, null, WatchResult.Action.REPROCESS))
+                      }
+                    }
+                  } else if (filePathFilter(filePath)) {
+                    // Settle newly created files too so Windows/macOS writers release locks and finish
+                    // flushing, and create + immediate modify events coalesce into one REPROCESS.
+                    scheduleFileSettle(fullPath, filePath)
+                  }
+                }
+                StandardWatchEventKinds.ENTRY_DELETE -> {
+                  val fullPath = watchedPath / filePath
+                  if (isWatchedFolder) {
+                    logger.info { "Handling directory delete for $ANSI_YELLOW$fullPath$ANSI_RESET" }
+                    val keysToCancel = watchKeyToFolderMap.filter {
+                      it.value == filePath || it.value.startsWith(filePath)
+                    }
+                    for ((k, _) in keysToCancel) {
+                      k.cancel()
+                      watchKeyToFolderMap.remove(k)
+                    }
+                    watchedFolders.removeIf { it == filePath || it.startsWith(filePath) }
+
+                    val checksToCancel = activeChecks.filter { it.key.startsWith(fullPath) }
+                    for ((p, job) in checksToCancel) {
+                      job.cancel()
+                      activeChecks.remove(p, job)
+                    }
+
+                    val filesToRemove = watchedFiles.filter { it.startsWith(filePath) }
+                    for (file in filesToRemove) {
+                      watchedFiles.remove(file)
+                      send(WatchResult(rootPath, file, WatchResult.Action.REMOVE))
+                    }
+                  } else if (filePathFilter(filePath)) {
+                    activeChecks.remove(fullPath)?.cancel()
+                    watchedFiles.remove(filePath)
+                    send(WatchResult(rootPath, filePath, WatchResult.Action.REMOVE))
+                  }
+                }
+                StandardWatchEventKinds.ENTRY_MODIFY -> {
+                  if (filePathFilter(filePath)) {
+                    scheduleFileSettle(watchedPath / filePath, filePath)
+                  }
+                }
+                else -> {
+                  logger.warn { "Ignoring unknown watch event ${event.kind()} for $filePath" }
+                }
               }
             }
+          } else {
+            logger.warn { "Could not find registered key for $key" }
           }
-        } else {
-          logger.warn { "Could not find registered key for $key" }
+          if (!key.reset()) {
+            watchKeyToFolderMap.remove(key)
+            if (key == rootKey || updatedFolderPath == Path.of("")) {
+              break
+            }
+          }
         }
-        if (!key.reset()) {
-          watchKeyToFolderMap.remove(key)
-          if (key == rootKey || updatedFolderPath == Path.of("")) {
-            break
-          }
+      } finally {
+        withContext(NonCancellable + Dispatchers.IO + LogContext("path-watcher")) {
+          logger.info { "Closing watcher for path '$rootPath'" }
+          activeChecks.values.forEach { it.cancel() }
+          activeChecks.clear()
+          watcherScope.cancel()
+          watcher.close()
         }
       }
-    }
-  }.onCompletion {
-    withContext(NonCancellable + Dispatchers.IO + LogContext("path-watcher")) {
-      logger.info { "Closing watcher for path '$rootPath'" }
-      activeChecks.values.forEach { it.cancel() }
-      activeChecks.clear()
-      watcherScope.cancel()
-      watcher.close()
     }
   }
 }
@@ -363,7 +382,8 @@ private suspend fun waitForFileToSettle(
   if (currentSize == lastSize && currentModified == lastModified && isFileAccessible(file)) {
     return true
   }
-  throw IllegalStateException("File $file never settled after ${checkInterval * maxWaitAttempts}")
+  logger.warn { "File $file did not settle after ${checkInterval * maxWaitAttempts}; skipping reload" }
+  return false
 }
 
 private fun isFileAccessible(file: File): Boolean =

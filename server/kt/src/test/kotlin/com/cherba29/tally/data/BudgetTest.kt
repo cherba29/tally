@@ -11,6 +11,10 @@ import com.cherba29.tally.utils.TreeNode
 import com.cherba29.tally.utils.root
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 class BudgetTest : DescribeSpec({
   describe("isClosed") {
@@ -152,6 +156,53 @@ class BudgetTest : DescribeSpec({
         NOV / 2026 to false,
         DEC / 2026 to false
       )
+    }
+
+    it("is thread-safe under concurrent lookups and distinguishes same-named accounts across owners") {
+      val aliceAccount = Account(
+        name = "checking",
+        owners = setOf("alice"),
+        path = listOf("internal"),
+        openedOn = AUG / 2026,
+        closedOn = SEP / 2026
+      )
+      val bobAccount = Account(
+        name = "checking",
+        owners = setOf("bob"),
+        path = listOf("internal"),
+        openedOn = AUG / 2026
+      )
+      val tree = root(Profile()) {
+        branch("alice", Profile()) {
+          branch("internal", Profile()) {
+            leaf("checking", Profile(account = aliceAccount))
+          }
+        }
+        branch("bob", Profile()) {
+          branch("internal", Profile()) {
+            leaf("checking", Profile(account = bobAccount))
+          }
+        }
+      }
+      val aliceNode = tree[listOf("alice", "internal", "checking")]!!
+      val bobNode = tree[listOf("bob", "internal", "checking")]!!
+      val budget = Budget(
+        months = JUL / 2026..DEC / 2026,
+        tree = tree,
+        nodeToStatement = mapOf()
+      )
+      coroutineScope {
+        val jobs = (1..32).map {
+          async(Dispatchers.Default) {
+            for (month in JUL / 2026..DEC / 2026) {
+              budget.isClosed(aliceNode, month) shouldBe (month < AUG / 2026 || month > SEP / 2026)
+              budget.isClosed(bobNode, month) shouldBe (month < AUG / 2026)
+              budget.isClosed(tree, month) shouldBe (month < AUG / 2026)
+            }
+          }
+        }
+        jobs.awaitAll()
+      }
     }
   }
 })
