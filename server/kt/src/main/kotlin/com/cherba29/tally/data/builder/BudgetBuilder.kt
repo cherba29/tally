@@ -6,35 +6,23 @@ import com.cherba29.tally.core.Account.Companion.INACTIVE_NAME
 import com.cherba29.tally.core.Balance
 import com.cherba29.tally.core.Month
 import com.cherba29.tally.core.MonthRange
-import com.cherba29.tally.core.Transaction
 import com.cherba29.tally.core.plus
 import com.cherba29.tally.data.Budget
-import com.cherba29.tally.data.BudgetLoadingException
 import com.cherba29.tally.data.Profile
 import com.cherba29.tally.data.TransfersFingerprint
-import com.cherba29.tally.recurring.RecurringTransactionDetector
 import com.cherba29.tally.recurring.RecurringTransactionIndex
-import com.cherba29.tally.recurring.TransferCandidate
 import com.cherba29.tally.statement.Statement
 import com.cherba29.tally.statement.TransactionStatement
-import com.cherba29.tally.utils.LogContext
 import com.cherba29.tally.utils.TreeNode
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import java.nio.file.Path
-import kotlin.collections.component1
-import kotlin.collections.component2
-import kotlin.collections.iterator
-import kotlin.math.abs
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
 class BudgetBuilder {
-  // Account name -> month -> balance map.
+  // Account path -> month -> balance map.
   private val balances: MutableMap<List<String>, MutableMap<Month, Balance>> = mutableMapOf()
   private val transferRecordList: MutableList<TransferRecord> = mutableListOf()
   private val accountSourceFiles: MutableMap<List<String>, Path> = mutableMapOf()
@@ -53,15 +41,6 @@ class BudgetBuilder {
     val lineNumber: Int? = null
   )
 
-  internal data class ResolvedTransfer(
-    val fromAccountNode: TreeNode.Leaf<Profile>,
-    val toAccountNode: TreeNode.Leaf<Profile>,
-    val month: Month,
-    val balance: Balance,
-    val description: String?,
-    val sourceFileKey: String? = null
-  )
-
   internal data class BuildSnapshot(
     val budget: Budget,
     val pathToLeaf: Map<List<String>, TreeNode.Leaf<Profile>>,
@@ -71,8 +50,16 @@ class BudgetBuilder {
     val transfersFingerprint: TransfersFingerprint
   )
 
+  data class RecurringBuildContext(
+    val previousFingerprint: TransfersFingerprint? = null,
+    val previousDeferred: Deferred<RecurringTransactionIndex>? = null,
+    val asyncScope: CoroutineScope? = null
+  )
+
   private val treeNodeBuilder = TreeNode.Builder<Profile>()
   private val pathToAccount = mutableMapOf<List<String>, Account>()
+  private val processedPath = mutableSetOf<List<String>>()
+  private val accountOwnerPathsCache = HashMap<Account, List<List<String>>>()
 
   fun addAccount(
     account: Account,
@@ -90,46 +77,52 @@ class BudgetBuilder {
       }
     }
     if (account.isExternal && account.closedOn != null) {
-      val inactiveAccount = account.cloneInactive()
-      val inactiveAccountBalances = mutableMapOf<Month, Balance>()
-
-      val closingBalance = accountBalances[account.closedOn]
-      if (closingBalance != null) {
-        inactiveAccountBalances[inactiveAccount.openedOn] = Balance(
-          0,
-          inactiveAccount.openedOn.toDate(),
-          Balance.Type.CONFIRMED
-        )
-        inactiveAccountBalances[inactiveAccount.openedOn.next()] = closingBalance
-      }
-      for (owner in inactiveAccount.owners) {
-        val fullPath = listOf(owner) + inactiveAccount.path + listOf(inactiveAccount.name)
-        setAccount(fullPath, inactiveAccount)
-        for ((month, balance) in inactiveAccountBalances) {
-          setBalance(fullPath, month, balance)
-        }
-      }
-      // Zero out closed external account as its balance is transferred to virtual inactive.
-      val nextMonth = account.closedOn.next()
-      val zeroBalance = Balance(0, nextMonth.toDate(), Balance.Type.CONFIRMED)
-      for (owner in account.owners) {
-        val fullPath = listOf(owner) + account.path + listOf(account.name)
-        setBalance(fullPath, nextMonth, zeroBalance)
-      }
-
-      if (closingBalance != null) {
-        addAccountTransfer(
-          account,
-          inactiveAccount.name,
-          account.closedOn,
-          closingBalance.copy(date = inactiveAccount.openedOn.toDate()),
-          "Moving ending balance to corresponding inactive account"
-        )
-      }
+      addVirtualInactiveAccount(account, accountBalances)
     }
   }
 
-  private val processedPath = mutableSetOf<List<String>>()
+  private fun addVirtualInactiveAccount(
+    account: Account,
+    accountBalances: Map<Month, Balance>
+  ) {
+    val closedOn = account.closedOn ?: return
+    val inactiveAccount = account.cloneInactive()
+    val inactiveAccountBalances = mutableMapOf<Month, Balance>()
+
+    val closingBalance = accountBalances[closedOn]
+    if (closingBalance != null) {
+      inactiveAccountBalances[inactiveAccount.openedOn] = Balance(
+        0,
+        inactiveAccount.openedOn.toDate(),
+        Balance.Type.CONFIRMED
+      )
+      inactiveAccountBalances[inactiveAccount.openedOn.next()] = closingBalance
+    }
+    for (owner in inactiveAccount.owners) {
+      val fullPath = listOf(owner) + inactiveAccount.path + listOf(inactiveAccount.name)
+      setAccount(fullPath, inactiveAccount)
+      for ((month, balance) in inactiveAccountBalances) {
+        setBalance(fullPath, month, balance)
+      }
+    }
+    // Zero out closed external account as its balance is transferred to virtual inactive.
+    val nextMonth = closedOn.next()
+    val zeroBalance = Balance(0, nextMonth.toDate(), Balance.Type.CONFIRMED)
+    for (owner in account.owners) {
+      val fullPath = listOf(owner) + account.path + listOf(account.name)
+      setBalance(fullPath, nextMonth, zeroBalance)
+    }
+
+    if (closingBalance != null) {
+      addAccountTransfer(
+        account,
+        inactiveAccount.name,
+        closedOn,
+        closingBalance.copy(date = inactiveAccount.openedOn.toDate()),
+        "Moving ending balance to corresponding inactive account"
+      )
+    }
+  }
 
   fun setAccount(
     fullPath: List<String>,
@@ -177,8 +170,6 @@ class BudgetBuilder {
     monthRange += month
     return this
   }
-
-  private val accountOwnerPathsCache = HashMap<Account, List<List<String>>>()
 
   fun addAccountTransfer(
     fromAccount: Account,
@@ -327,12 +318,6 @@ class BudgetBuilder {
     return resolvedTransfers
   }
 
-  data class RecurringBuildContext(
-    val previousFingerprint: TransfersFingerprint? = null,
-    val previousDeferred: Deferred<RecurringTransactionIndex>? = null,
-    val asyncScope: CoroutineScope? = null
-  )
-
   fun build(recurringContext: RecurringBuildContext? = null): Budget = buildWithSnapshot(recurringContext).budget
 
   internal fun buildWithSnapshot(recurringContext: RecurringBuildContext? = null): BuildSnapshot {
@@ -365,7 +350,7 @@ class BudgetBuilder {
     nodeToStatement.putAll(summaryNameMonthMap)
 
     val fingerprint = computeResolvedTransfersFingerprint(resolvedTransfers)
-    val (recurringDeferred, recurringLogDetail, elapsedRecurring) = scheduleRecurringIndex(
+    val (recurringDeferred, recurringLogDetail, elapsedRecurring) = RecurringIndexScheduler.schedule(
       candidatesProvider = { buildTransferCandidates(resolvedTransfers) },
       fingerprint = fingerprint,
       recurringContext = recurringContext,
@@ -404,216 +389,6 @@ class BudgetBuilder {
 
   companion object {
     private val logger = KotlinLogging.logger {}
-
-    internal fun validateAccountBalances(
-      accountPath: List<String>,
-      accountBalances: Map<Month, Balance>,
-      sourceFile: Path
-    ) {
-      for ((month, balance) in accountBalances) {
-        val balanceMonth = Month.fromDate(balance.date)
-        val balanceMonthDiff = abs(balanceMonth - month)
-        if (balanceMonthDiff > 2) {
-          val accountName = accountPath.last()
-          val fileContext = ", while processing $sourceFile"
-          throw BudgetLoadingException(
-            "For $accountName account $balance and month $month are $balanceMonthDiff months apart (2 max)$fileContext",
-            fileName = sourceFile.toString()
-          )
-        }
-      }
-    }
-
-    internal fun resolveTransferRecord(
-      record: TransferRecord,
-      treeRoot: TreeNode<Profile>,
-      accountNameToPaths: Map<String, List<List<String>>>,
-      cachedNameToTreenodeMap: MutableMap<String, TreeNode.Leaf<Profile>>,
-      fallbackSourceFile: Path?,
-      pathToLeaf: Map<List<String>, TreeNode.Leaf<Profile>>? = null
-    ): ResolvedTransfer {
-      val (toAccountName, fromAccountPath, month, balance, description, _, sourceFile1, lineNumber) = record
-      val balanceMonth = Month.fromDate(balance.date)
-      val balanceMonthDiff = abs(balanceMonth - month)
-      val sourceFile = sourceFile1 ?: fallbackSourceFile
-      val fileContext = sourceFile?.let {
-        val lineInfo = lineNumber?.let { line -> ":$line" } ?: ""
-        ", while processing $it$lineInfo"
-      } ?: ""
-
-      if (balanceMonthDiff > 2 && sourceFile != null) {
-        val fromAccountName = fromAccountPath.last()
-        throw BudgetLoadingException(
-          "For account '$fromAccountName' transfer to '$toAccountName' " +
-            "for $month date ${balance.date} ($balanceMonth) are too far apart$fileContext",
-          fileName = sourceFile.toString(),
-          lineNumber = lineNumber
-        )
-      }
-
-      val toAccountNode = cachedNameToTreenodeMap.getOrPut(toAccountName) {
-        val toAccounts = accountNameToPaths[toAccountName].orEmpty()
-        if (toAccounts.isEmpty()) {
-          throw BudgetLoadingException(
-            "Unknown to account $toAccountName in " +
-              "${fromAccountPath.joinToString("/")}, " +
-              "known accounts\n${treeRoot.toPrettyString()}$fileContext",
-            fileName = sourceFile?.toString(),
-            lineNumber = lineNumber
-          )
-        } else if (toAccounts.size > 1) {
-          throw BudgetLoadingException(
-            "Ambiguous transfer from ${fromAccountPath.joinToString("/")} to " +
-              "$toAccountName, found multiple candidate accounts " +
-              toAccounts.joinToString { it.joinToString("/") } + fileContext,
-            fileName = sourceFile?.toString(),
-            lineNumber = lineNumber
-          )
-        }
-
-        val toPath = toAccounts.first()
-        pathToLeaf?.get(toPath)
-          ?: treeRoot[toPath] as? TreeNode.Leaf
-          ?: throw IllegalStateException("Unknown account path ${toPath.joinToString("/")}")
-      }
-
-      val fromAccountNode = pathToLeaf?.get(fromAccountPath)
-        ?: treeRoot[fromAccountPath] as? TreeNode.Leaf
-        ?: throw BudgetLoadingException(
-          "Unknown account ${fromAccountPath.joinToString("/")}$fileContext",
-          fileName = sourceFile?.toString(),
-          lineNumber = lineNumber
-        )
-
-      val fromAccount = fromAccountNode.data.account
-        ?: throw IllegalStateException("Node ${fromAccountNode.pathString} has no matching account entry")
-      if (fromAccount.isClosed(month)) {
-        throw BudgetLoadingException(
-          "Account ${fromAccountNode.pathString} " +
-            "has transfer during closed month $month to ${toAccountNode.pathString}$fileContext",
-          fileName = sourceFile?.toString(),
-          lineNumber = lineNumber
-        )
-      }
-
-      val toAccount = toAccountNode.data.account
-        ?: throw IllegalStateException("Node ${toAccountNode.pathString} has no matching account entry")
-      if (toAccount.isClosed(month)) {
-        throw BudgetLoadingException(
-          "Account ${toAccountNode.pathString} " +
-            "has transfer during closed month $month from ${fromAccountNode.pathString}$fileContext",
-          fileName = sourceFile?.toString(),
-          lineNumber = lineNumber
-        )
-      }
-
-      return ResolvedTransfer(
-        fromAccountNode = fromAccountNode,
-        toAccountNode = toAccountNode,
-        month = month,
-        balance = balance,
-        description = description,
-        sourceFileKey = sourceFile1?.toString()
-      )
-    }
-
-    internal fun canonicalTransferType(
-      fromNode: TreeNode.Leaf<Profile>,
-      toNode: TreeNode.Leaf<Profile>,
-      amount: Long
-    ): Transaction.Type {
-      val fromIsExternal = fromNode.data.isExternal
-      val toIsExternal = toNode.data.isExternal
-      return when {
-        !fromIsExternal && !toIsExternal && fromNode.top.name == toNode.top.name ->
-          Transaction.Type.TRANSFER
-        fromIsExternal && !toIsExternal ->
-          if (amount >= 0) Transaction.Type.INCOME else Transaction.Type.EXPENSE
-        else ->
-          if (amount >= 0) Transaction.Type.EXPENSE else Transaction.Type.INCOME
-      }
-    }
-
-    internal fun buildTransferCandidates(resolvedTransfers: List<ResolvedTransfer>): List<TransferCandidate> =
-      resolvedTransfers.mapIndexed { idx, transfer ->
-        val fromNode = transfer.fromAccountNode
-        val toNode = transfer.toAccountNode
-        TransferCandidate(
-          transferIndex = idx,
-          owner = fromNode.top.name,
-          fromAccountPath = fromNode.pathString,
-          fromAccountName = fromNode.name,
-          toAccountPath = toNode.pathString,
-          toAccountName = toNode.name,
-          month = transfer.month,
-          balance = transfer.balance,
-          description = transfer.description,
-          type = canonicalTransferType(fromNode, toNode, transfer.balance.amount)
-        )
-      }
-
-    internal fun computeResolvedTransfersFingerprint(transfers: List<ResolvedTransfer>): TransfersFingerprint {
-      var sumHash = 0L
-      var xorHash = 0L
-      for (transfer in transfers) {
-        val fromNode = transfer.fromAccountNode
-        val toNode = transfer.toAccountNode
-        val canonicalType = canonicalTransferType(fromNode, toNode, transfer.balance.amount)
-        var h = 1125899906842597L
-        h = h * 31L + fromNode.top.name.hashCode()
-        h = h * 31L + fromNode.pathString.hashCode()
-        h = h * 31L + toNode.pathString.hashCode()
-        h = h * 31L + transfer.month.hashCode()
-        h = h * 31L + transfer.balance.amount
-        h = h * 31L + transfer.balance.date.toEpochDays()
-        h = h * 31L + transfer.balance.type.ordinal
-        h = h * 31L + (transfer.description?.hashCode() ?: 0)
-        h = h * 31L + canonicalType.ordinal
-        val mixed = splitMix64(h)
-        sumHash += mixed
-        xorHash = xorHash xor mixed
-      }
-      return TransfersFingerprint(transfers.size, sumHash, xorHash)
-    }
-
-    internal fun scheduleRecurringIndex(
-      candidatesProvider: () -> List<TransferCandidate>,
-      fingerprint: TransfersFingerprint,
-      recurringContext: RecurringBuildContext?,
-      timeSource: TimeSource
-    ): Triple<Deferred<RecurringTransactionIndex>, String, kotlin.time.Duration> {
-      val prevDeferred = recurringContext?.previousDeferred
-      return if (recurringContext?.previousFingerprint == fingerprint &&
-        prevDeferred != null &&
-        !prevDeferred.isCancelled
-      ) {
-        Triple(prevDeferred, "reused recurring index (transfers unchanged)", kotlin.time.Duration.ZERO)
-      } else if (recurringContext?.asyncScope != null) {
-        if (prevDeferred != null && prevDeferred.isActive) {
-          prevDeferred.cancel()
-        }
-        val deferred = recurringContext.asyncScope.async(Dispatchers.Default + LogContext("recurring-detect")) {
-          val (index, bgElapsed) = timeSource.measureTimedValue {
-            RecurringTransactionDetector().detect(candidatesProvider())
-          }
-          logger.info { "Computed ${index.groups.size} recurring groups asynchronously in $bgElapsed" }
-          index
-        }
-        Triple(deferred, "scheduled recurring detection asynchronously", kotlin.time.Duration.ZERO)
-      } else {
-        val (index, syncElapsed) = timeSource.measureTimedValue {
-          RecurringTransactionDetector().detect(candidatesProvider())
-        }
-        Triple(CompletableDeferred(index), "${index.groups.size} recurring groups in $syncElapsed", syncElapsed)
-      }
-    }
-
-    private fun splitMix64(seed: Long): Long {
-      var z = seed + -7046029254386353131L
-      z = (z xor (z ushr 30)) * -4658895280553007687L
-      z = (z xor (z ushr 27)) * -7723592293110705685L
-      return z xor (z ushr 31)
-    }
   }
 }
 

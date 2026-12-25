@@ -3,6 +3,7 @@ package com.cherba29.tally.data
 import app.cash.turbine.test
 import com.cherba29.tally.core.Balance
 import com.cherba29.tally.core.MonthName.MAR
+import com.cherba29.tally.statement.TransactionStatement
 import com.cherba29.tally.utils.WatchResult
 import com.cherba29.tally.utils.root
 import com.cherba29.tally.utils.watchedEventFlow
@@ -494,6 +495,41 @@ class LoaderTest : DescribeSpec({
           channel.close()
           loaderScope.cancel()
         }
+      }
+    }
+
+    describe("camt and pamt precedence") {
+      it("prefers confirmed camt over projected pamt for both balances and transfers") {
+        val tallyPath = tempdir("tally-precedence-", keepOnFailure = false).toPath()
+        (tallyPath / "checking.yaml").createFile().writeText(
+          """
+          name: checking
+          owner: [someone]
+          path: [bank]
+          opened_on: Mar2019
+          balances:
+            - { grp: Mar2019, date: 2019-03-01, camt: 120.00, pamt: 999.00 }
+          transfers_to:
+            grocery:
+              - { grp: Mar2019, date: 2019-03-10, camt: 45.00, pamt: 88.00, desc: "weekly food" }
+          """.trimIndent()
+        )
+        (tallyPath / "grocery.yaml").createFile().writeText(
+          """
+          name: grocery
+          owner: [someone]
+          path: [external]
+          opened_on: Mar2019
+          balances:
+            - { grp: Mar2019, date: 2019-03-01, camt: 0.00 }
+          """.trimIndent()
+        )
+
+        val result = Loader.loadFrom(tallyPath)
+        val checkingNode = result.tree[listOf("someone", "bank", "checking")]!!
+        val stmt = result.nodeToStatement[checkingNode]!![MAR / 2019] as TransactionStatement
+        stmt.startBalance shouldBe Balance(12000, LocalDate(2019, 3, 1), Balance.Type.CONFIRMED)
+        stmt.transactions.single().balance shouldBe Balance(-4500, LocalDate(2019, 3, 10), Balance.Type.CONFIRMED)
       }
     }
   }

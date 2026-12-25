@@ -79,20 +79,8 @@ class ProcessedBudget(
             logger.warn { "warning: $filePath is not an account file." }
             unwantedFiles.add(filePath)
           } else {
-            try {
+            withYamlLoadErrorContext(relativePath, accountData) {
               addParsedYamlAccount(builder, parsed, relativePath)
-            } catch (e: IllegalArgumentException) {
-              logger.error { e.javaClass.simpleName + ": " + e.message }
-              throw BudgetLoadingException(
-                message = e.message + ", while processing $relativePath",
-                cause = e,
-                fileName = relativePath.toString()
-              )
-            } catch (e: Exception) {
-              val message = ", while processing $relativePath"
-              logger.error { e.javaClass.simpleName + ": " + e.message + message }
-              logger.info { "Account Data$accountData" }
-              throw e.toBudgetLoadingException(relativePath)
             }
             parsedFiles[filePath] = relativePath to parsed
           }

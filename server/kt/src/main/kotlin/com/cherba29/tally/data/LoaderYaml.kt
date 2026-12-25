@@ -64,20 +64,21 @@ private fun YamlData.toAccount(): Account? {
   )
 }
 
+private fun parseAmountAndType(
+  camt: Double?,
+  pamt: Double?,
+  missingMessage: () -> String
+): Pair<Long, Balance.Type> =
+  when {
+    camt != null -> (100.0 * camt).roundToLong() to Balance.Type.CONFIRMED
+    pamt != null -> (100.0 * pamt).roundToLong() to Balance.Type.PROJECTED
+    else -> throw IllegalArgumentException(missingMessage())
+  }
+
 private fun BalanceYamlData.toBalance(name: String): Balance {
   requireNotNull(grp)
-  var amount: Long
-  var balanceType: Balance.Type
-  if (camt != null) {
-    amount = (100.0 * camt).roundToLong()
-    balanceType = Balance.Type.CONFIRMED
-  } else if (pamt != null) {
-    amount = (100.0 * pamt).roundToLong()
-    balanceType = Balance.Type.PROJECTED
-  } else {
-    throw IllegalArgumentException(
-      "For $name account balance for $grp does not have amount type set, expected camt or pamt entry"
-    )
+  val (amount, balanceType) = parseAmountAndType(camt, pamt) {
+    "For $name account balance for $grp does not have amount type set, expected camt or pamt entry"
   }
   if (date == null) {
     throw IllegalArgumentException("For $name account balance for $grp does not have date set")
@@ -85,16 +86,13 @@ private fun BalanceYamlData.toBalance(name: String): Balance {
   return Balance(amount, date, balanceType, desc ?: "")
 }
 
-/**
- * Validates and converts [YamlData] into domain account, balances, and outgoing transfers.
- * Returns null if the YAML file does not represent an account.
- */
-fun extractYamlAccountData(
-  data: YamlData,
-  relativeFilePath: Path? = null
-): ParsedYamlAccount? =
+internal fun <T> withYamlLoadErrorContext(
+  relativeFilePath: Path?,
+  data: YamlData? = null,
+  block: () -> T
+): T =
   try {
-    convertYamlData(data)
+    block()
   } catch (e: IllegalArgumentException) {
     logger.error { e.javaClass.simpleName + ": " + e.message }
     val suffix = if (relativeFilePath != null) ", while processing $relativeFilePath" else ""
@@ -106,8 +104,22 @@ fun extractYamlAccountData(
   } catch (e: Exception) {
     val suffix = if (relativeFilePath != null) ", while processing $relativeFilePath" else ""
     logger.error { e.javaClass.simpleName + ": " + e.message + suffix }
-    logger.info { "Account Data$data" }
+    if (data != null) {
+      logger.info { "Account Data$data" }
+    }
     throw e.toBudgetLoadingException(relativeFilePath)
+  }
+
+/**
+ * Validates and converts [YamlData] into domain account, balances, and outgoing transfers.
+ * Returns null if the YAML file does not represent an account.
+ */
+fun extractYamlAccountData(
+  data: YamlData,
+  relativeFilePath: Path? = null
+): ParsedYamlAccount? =
+  withYamlLoadErrorContext(relativeFilePath, data) {
+    convertYamlData(data)
   }
 
 private fun convertYamlData(data: YamlData): ParsedYamlAccount? {
@@ -136,27 +148,12 @@ private fun convertYamlData(data: YamlData): ParsedYamlAccount? {
             "For account '${account.name}' transfer to '$toAccountName' does not have a valid 'date' field"
           )
         }
-        var balance: Balance? = null
-        if (pamt != null) {
-          balance = Balance(
-            (100 * pamt).roundToLong(),
-            date,
-            Balance.Type.PROJECTED
-          )
-        } else if (camt != null) {
-          balance = Balance(
-            (100 * camt).roundToLong(),
-            date,
-            Balance.Type.CONFIRMED
-          )
+        val (amount, balanceType) = parseAmountAndType(camt, pamt) {
+          "For account '${account.name}' transfer to '$toAccountName' " +
+            "for $transferMonth $date " +
+            "does not have 'pamt' or 'camt' field"
         }
-        if (balance == null) {
-          throw IllegalArgumentException(
-            "For account '${account.name}' transfer to '$toAccountName' " +
-              "for $transferMonth $date " +
-              "does not have 'pamt' or 'camt' field"
-          )
-        }
+        val balance = Balance(amount, date, balanceType)
 
         transfers.add(
           ParsedYamlTransfer(
@@ -210,20 +207,8 @@ fun loadYamlFile(
   accountData: YamlData,
   relativeFilePath: Path
 ): Boolean =
-  try {
+  withYamlLoadErrorContext(relativeFilePath, accountData) {
     processYamlData(budgetBuilder, accountData, relativeFilePath)
-  } catch (e: IllegalArgumentException) {
-    logger.error { e.javaClass.simpleName + ": " + e.message }
-    throw BudgetLoadingException(
-      message = e.message + ", while processing $relativeFilePath",
-      cause = e,
-      fileName = relativeFilePath.toString()
-    )
-  } catch (e: Exception) {
-    val message = ", while processing $relativeFilePath"
-    logger.error { e.javaClass.simpleName + ": " + e.message + message }
-    logger.info { "Account Data$accountData" }
-    throw e.toBudgetLoadingException(relativeFilePath)
   }
 
 private val logger = KotlinLogging.logger {}
