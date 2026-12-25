@@ -1,5 +1,5 @@
-import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
-import { ExpandButton } from './expand-button';
+import {assert, assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
+import {ExpandButton} from './expand-button';
 
 describe('ExpandButton component', () => {
   it('is defined', () => {
@@ -8,7 +8,9 @@ describe('ExpandButton component', () => {
   });
 
   it('renders with default property values', async () => {
-    const toggle = (e: CustomEvent) => { console.log(e); };
+    const toggle = (e: CustomEvent) => {
+      console.log(e);
+    };
 
     const element = await fixture<ExpandButton>(
       html`<expand-button @toggle="${toggle}"></expand-button>`
@@ -16,26 +18,18 @@ describe('ExpandButton component', () => {
 
     // Drill into the Shadow DOM to verify content.
     expect(element.shadowRoot).not.to.be.null;
-    assertShadowDomEqual(
-      element,
-      `<button class="collapsible-button">⯆</button>`
-    );
+    assertShadowDomEqual(element, `<button class="collapsible-button">⯆</button>`);
   });
 
   it('renders collapsed icon when expanded is false', async () => {
     const element = await fixture<ExpandButton>(
       html`<expand-button .expanded=${false}></expand-button>`
     );
-    assertShadowDomEqual(
-      element,
-      `<button class="collapsible-button">⯈</button>`
-    );
+    assertShadowDomEqual(element, `<button class="collapsible-button">⯈</button>`);
   });
 
   it('toggles state, updates icon, and dispatches toggle event on click', async () => {
-    const element = await fixture<ExpandButton>(
-      html`<expand-button></expand-button>`
-    );
+    const element = await fixture<ExpandButton>(html`<expand-button></expand-button>`);
     const button = element.shadowRoot!.querySelector('button')!;
 
     setTimeout(() => button.click());
@@ -44,18 +38,12 @@ describe('ExpandButton component', () => {
     expect(collapseEvent.bubbles).to.equal(true);
     expect(collapseEvent.composed).to.equal(true);
     await element.updateComplete;
-    assertShadowDomEqual(
-      element,
-      `<button class="collapsible-button">⯈</button>`
-    );
+    assertShadowDomEqual(element, `<button class="collapsible-button">⯈</button>`);
 
     setTimeout(() => button.click());
     const expandEvent = await oneEvent(element, 'toggle');
     expect(expandEvent.detail.expanded).to.equal(true);
     await element.updateComplete;
-    assertShadowDomEqual(
-      element,
-      `<button class="collapsible-button">⯆</button>`
-    );
+    assertShadowDomEqual(element, `<button class="collapsible-button">⯆</button>`);
   });
 });

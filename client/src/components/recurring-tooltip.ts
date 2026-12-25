@@ -3,16 +3,8 @@ import {classMap, type ClassInfo} from 'lit/directives/class-map.js';
 import {styleMap} from 'lit/directives/style-map.js';
 import {customElement, property} from 'lit/decorators.js';
 
-import {
-  currency,
-  dateFormat,
-  formatCadence,
-  formatOrdinalDay,
-} from '../format';
-import {
-  type GqlRecurringGroup,
-  type GqlRecurringTransaction,
-} from '../gql_types';
+import {currency, dateFormat, formatCadence, formatOrdinalDay} from '../format';
+import {type GqlRecurringGroup, type GqlRecurringTransaction} from '../gql_types';
 import {type RecurringHighlightKey} from '../utils';
 import {
   balanceProjectedClass,
@@ -112,19 +104,29 @@ export class RecurringTooltip extends LitElement {
         this.group.label,
         'Close recurring transactions',
         () => this.onCloseButton(),
-        html`<span class="cadence-pill meta-pill">${cadenceLabel} &middot; ${this.group.occurrenceCount}</span>`
+        html`<span class="cadence-pill meta-pill"
+          >${cadenceLabel} &middot; ${this.group.occurrenceCount}</span
+        >`
       )}
       <div class="summary-bar">
-        ${this.group.isFixedAmount
-          ? html`<span class="summary-item"><b>Fixed:</b> ${currency(this.group.averageAmount)}</span>`
-          : html`<span class="summary-item">
-              <b>Avg:</b> ${currency(this.group.averageAmount)}
-              (${currency(this.group.minAmount)} &ndash; ${currency(this.group.maxAmount)})
-            </span>`}
+        ${
+          this.group.isFixedAmount
+            ? html`<span class="summary-item"
+                ><b>Fixed:</b> ${currency(this.group.averageAmount)}</span
+              >`
+            : html`<span class="summary-item">
+                <b>Avg:</b> ${currency(this.group.averageAmount)} (${currency(this.group.minAmount)}
+                &ndash; ${currency(this.group.maxAmount)})
+              </span>`
+        }
         <span class="summary-item"><b>Total:</b> ${currency(this.group.totalAmount)}</span>
-        ${this.group.typicalDayOfMonth != null
-          ? html`<span class="summary-item"><b>Typical:</b> ~${formatOrdinalDay(this.group.typicalDayOfMonth)}</span>`
-          : nothing}
+        ${
+          this.group.typicalDayOfMonth != null
+            ? html`<span class="summary-item"
+                ><b>Typical:</b> ~${formatOrdinalDay(this.group.typicalDayOfMonth)}</span
+              >`
+            : nothing
+        }
       </div>
       <table>
         <thead>
@@ -148,11 +150,17 @@ export class RecurringTooltip extends LitElement {
               <td>
                 ${t.counterpartyAccountName}
                 <span style="font-size:85%">${t.description}</span>
-                ${!t.isCurrentAccount
-                  ? html`<span class="other-account-tag">${t.fromAccountName} &#x2192; ${t.toAccountName}</span>`
-                  : nothing}
+                ${
+                  !t.isCurrentAccount
+                    ? html`<span class="other-account-tag"
+                        >${t.fromAccountName} &#x2192; ${t.toAccountName}</span
+                      >`
+                    : nothing
+                }
               </td>
-              <td align="middle" style=${styleMap(transactionColorStyle(t))}>${transactionCode(t)}</td>
+              <td align="middle" style=${styleMap(transactionColorStyle(t))}>
+                ${transactionCode(t)}
+              </td>
               <td
                 class=${classMap(balanceProjectedClass(t.balance))}
                 title="Click to copy amount"

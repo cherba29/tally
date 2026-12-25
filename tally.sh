@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JAR_PATH="$ROOT_DIR/server/kt/build/libs/tally-all.jar"
 FORCE_BUILD=false
+JAR_WAS_BUILT=false
 
 usage() {
   cat <<EOF
@@ -65,6 +66,7 @@ EOF
 build_jar() {
   echo "Building frontend and packaging Tally fat JAR..."
   (cd "$ROOT_DIR/server/kt" && ./gradlew buildFatJar)
+  JAR_WAS_BUILT=true
   echo ""
   echo "Build complete: $JAR_PATH"
 }
@@ -178,7 +180,7 @@ run_dev_server() {
     echo ""
     echo "Stopping dev servers..."
     for pid in "${pids[@]:-}"; do
-      if kill -0 "$pid" 2>/dev/null; then
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
         terminate_tree TERM "$pid"
       fi
     done
@@ -188,7 +190,7 @@ run_dev_server() {
     while [[ $SECONDS -lt $deadline ]]; do
       local alive=false
       for pid in "${pids[@]:-}"; do
-        if kill -0 "$pid" 2>/dev/null; then
+        if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
           alive=true
           break
         fi
@@ -200,7 +202,7 @@ run_dev_server() {
     done
 
     for pid in "${pids[@]:-}"; do
-      if kill -0 "$pid" 2>/dev/null; then
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
         terminate_tree KILL "$pid"
       fi
     done
@@ -257,7 +259,11 @@ run_dev_server() {
   ) < /dev/null &
   pids+=($!)
 
-  wait -n "${pids[@]}" || true
+  if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 3) )); then
+    wait -n "${pids[@]}" || true
+  else
+    wait "${pids[@]}" || true
+  fi
 }
 
 cmd_server() {
@@ -360,7 +366,7 @@ cmd_server() {
     backend-only)
       echo "Starting Tally Kotlin/Ktor backend via Gradle on http://localhost:$port (data: $data_dir)"
       cd "$ROOT_DIR/server/kt"
-      exec env TALLY_FILES="$data_dir" TALLY_PORT="$port" ./gradlew run --info
+      exec env TALLY_FILES="$data_dir" TALLY_PORT="$port" ./gradlew run -PskipFrontend=true
       ;;
     prod)
       run_prod_server "$data_dir" "$port"
@@ -430,7 +436,7 @@ cmd_screenshots() {
 
   if [[ "$no_build" == "false" ]]; then
     ensure_jar
-    if [[ "$FORCE_BUILD" == "false" ]]; then
+    if [[ "$JAR_WAS_BUILT" == "false" ]]; then
       echo "Building frontend bundle..."
       (cd "$ROOT_DIR/client" && pnpm build)
     fi

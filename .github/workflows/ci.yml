@@ -56,6 +56,10 @@ jobs:
         working-directory: client
         run: pnpm lint
 
+      - name: Check client formatting
+        working-directory: client
+        run: pnpm format:check
+
       - name: Build client
         working-directory: client
         run: pnpm build
@@ -96,9 +100,9 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Lint, test, and package fat JAR
+      - name: Lint, test, verify coverage, and package fat JAR
         working-directory: server/kt
-        run: ./gradlew ktlintCheck test buildFatJar
+        run: ./gradlew check buildFatJar
 
       - name: Cache pinned golden screenshot fonts
         uses: actions/cache@v6

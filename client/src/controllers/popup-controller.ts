@@ -1,9 +1,5 @@
 import {type LitElement, type ReactiveController, type ReactiveControllerHost} from 'lit';
-import {
-  computePopupPosition,
-  type PopupAnchor,
-  type PopupPositionOptions,
-} from '../popup-position';
+import {computePopupPosition, type PopupAnchor, type PopupPositionOptions} from '../popup-position';
 
 export interface PopupControllerOptions {
   selector: string;
@@ -83,8 +79,7 @@ export class PopupController implements ReactiveController {
     tipEl.style.visibility = 'hidden';
 
     const childTooltip = tipEl.firstElementChild as
-      | (LitElement & {updateComplete?: Promise<unknown>})
-      | null;
+      (LitElement & {updateComplete?: Promise<unknown>}) | null;
     if (childTooltip?.localName.includes('-') && !customElements.get(childTooltip.localName)) {
       await customElements.whenDefined(childTooltip.localName);
     }

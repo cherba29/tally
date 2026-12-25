@@ -379,9 +379,11 @@ export class TallyApp extends LitElement {
         onResetRange: () => this.resetRange(),
         onReloadTable: () => this.reloadTable(),
       })}
-      ${this.errorMessage
-        ? html`<div class="error-banner"><pre>${this.errorMessage}</pre></div>`
-        : nothing}
+      ${
+        this.errorMessage
+          ? html`<div class="error-banner"><pre>${this.errorMessage}</pre></div>`
+          : nothing
+      }
       <div
         class="toolTip"
         style=${styleMap(popupStyle)}
@@ -395,34 +397,40 @@ export class TallyApp extends LitElement {
         style=${styleMap(secondaryPopupStyle)}
         @copied=${this.onCopied}
       >
-        ${this.secondaryPopupData
-          ? html`<recurring-tooltip
-              .group=${this.secondaryPopupData.group}
-              .highlightKey=${this.secondaryPopupData.highlightKey}
-              @close=${this.closeSecondaryPopup}
-            ></recurring-tooltip>`
-          : nothing}
+        ${
+          this.secondaryPopupData
+            ? html`<recurring-tooltip
+                .group=${this.secondaryPopupData.group}
+                .highlightKey=${this.secondaryPopupData.highlightKey}
+                @close=${this.closeSecondaryPopup}
+              ></recurring-tooltip>`
+            : nothing
+        }
       </div>
-      ${this.toastMessage
-        ? html`<div class="toast" role="status" aria-live="polite">${this.toastMessage}</div>`
-        : nothing}
+      ${
+        this.toastMessage
+          ? html`<div class="toast" role="status" aria-live="polite">${this.toastMessage}</div>`
+          : nothing
+      }
       ${renderOwnerTabs(this.owners, this.currentOwner, (owner) => this.tabClick(owner))}
-      ${this.hasLoadedTable
-        ? html`<div class="tabcontent">
-            ${keyed(
-              this.currentOwner ?? '',
-              html`<summary-table
-                style="font-size: 80%;"
-                .months=${this.months}
-                .monthCompleteness=${this.monthCompleteness}
-                .rows=${this.rows}
-                @addSubCellClick=${this.onAddSubCellClick}
-                @cellclick=${this.onCellClick}
-                @copied=${this.onCopied}
-              ></summary-table>`
-            )}
-          </div>`
-        : nothing}
+      ${
+        this.hasLoadedTable
+          ? html`<div class="tabcontent">
+              ${keyed(
+                this.currentOwner ?? '',
+                html`<summary-table
+                  style="font-size: 80%;"
+                  .months=${this.months}
+                  .monthCompleteness=${this.monthCompleteness}
+                  .rows=${this.rows}
+                  @addSubCellClick=${this.onAddSubCellClick}
+                  @cellclick=${this.onCellClick}
+                  @copied=${this.onCopied}
+                ></summary-table>`
+              )}
+            </div>`
+          : nothing
+      }
     `;
   }
 
@@ -580,11 +588,7 @@ export class TallyApp extends LitElement {
       startMonth: e.detail.startMonth,
       endMonth: e.detail.endMonth,
     };
-    this.reloadPopupSummaryStatement(
-      e.detail.accountName,
-      e.detail.startMonth,
-      e.detail.endMonth
-    );
+    this.reloadPopupSummaryStatement(e.detail.accountName, e.detail.startMonth, e.detail.endMonth);
   }
 
   private popupTransfersSummaryMonthRangeChange(e: CustomEvent<TransfersSummaryMonthRangeChange>) {
@@ -594,11 +598,7 @@ export class TallyApp extends LitElement {
       startMonth: e.detail.startMonth,
       endMonth: e.detail.endMonth,
     };
-    this.reloadPopupTransfersSummary(
-      e.detail.accountPath,
-      e.detail.startMonth,
-      e.detail.endMonth
-    );
+    this.reloadPopupTransfersSummary(e.detail.accountPath, e.detail.startMonth, e.detail.endMonth);
   }
 
   private onAddSubCellClick(e: CustomEvent<CellClickEventData>) {

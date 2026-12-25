@@ -1,21 +1,11 @@
 import {dateFormat, formatCadence} from './format';
 import {type GqlBalance, type GqlTransaction} from './gql_types';
-import {
-  type MultiSortCriterion,
-  type SortDirection,
-  updateMultiColumnSort,
-} from './sort-utils';
+import {type MultiSortCriterion, type SortDirection, updateMultiColumnSort} from './sort-utils';
 
 export type {SortDirection};
 
 export type SortColumn =
-  | 'account'
-  | 'description'
-  | 'recurrence'
-  | 'type'
-  | 'amount'
-  | 'date'
-  | 'balance';
+  'account' | 'description' | 'recurrence' | 'type' | 'amount' | 'date' | 'balance';
 
 export type SortCriterion = MultiSortCriterion<SortColumn>;
 
@@ -74,9 +64,9 @@ function compareByColumn(a: GqlTransaction, b: GqlTransaction, column: SortColum
       const countA = a.recurringGroupId ? Number(a.recurringCount ?? 1) : 0;
       const countB = b.recurringGroupId ? Number(b.recurringCount ?? 1) : 0;
       if (countA !== countB) return countA - countB;
-      const cadenceCmp = (a.recurringGroupId ? formatCadence(a.recurringCadence) : '').localeCompare(
-        b.recurringGroupId ? formatCadence(b.recurringCadence) : ''
-      );
+      const cadenceCmp = (
+        a.recurringGroupId ? formatCadence(a.recurringCadence) : ''
+      ).localeCompare(b.recurringGroupId ? formatCadence(b.recurringCadence) : '');
       if (cadenceCmp !== 0) return cadenceCmp;
       return (a.recurringGroupId ?? '').localeCompare(b.recurringGroupId ?? '');
     }

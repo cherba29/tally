@@ -23,7 +23,10 @@ const MONTH_NAME_TO_INDEX = Object.fromEntries(MONTH_NAMES.map((x, i) => [x, i])
  * Month is represented as "MonthYear" string, for example "Mar2021".
  */
 export class Month {
-  constructor(readonly year: number, readonly month: number) {
+  constructor(
+    readonly year: number,
+    readonly month: number
+  ) {
     if (this.month < 0 || this.month > 11) {
       throw new Error(`Invalid value for month ${this.month}`);
     }

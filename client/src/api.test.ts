@@ -56,7 +56,10 @@ class MockWebSocket {
 
 describe('BackendClient GraphQL queries', () => {
   const originalFetch = globalThis.fetch;
-  let capturedRequests: Array<{url: string; body: {operationName: string; variables: Record<string, unknown>}}>;
+  let capturedRequests: Array<{
+    url: string;
+    body: {operationName: string; variables: Record<string, unknown>};
+  }>;
   let nextResponseData: Record<string, unknown>;
 
   beforeEach(() => {
@@ -298,9 +301,7 @@ describe('BackendClient.subscribeToUpdates', () => {
     window.dispatchEvent(new Event('pagehide'));
     window.dispatchEvent(new Event('beforeunload'));
 
-    const completeMessages = ws.sent
-      .map((m) => JSON.parse(m))
-      .filter((m) => m.type === 'complete');
+    const completeMessages = ws.sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'complete');
     expect(completeMessages).to.deep.equal([{id: '1', type: 'complete'}]);
     expect(ws.closeCalls).to.equal(1);
 
@@ -322,9 +323,7 @@ describe('BackendClient.subscribeToUpdates', () => {
     expect(reloadCount).to.equal(1);
 
     unsubscribe();
-    const completeMessages = ws.sent
-      .map((m) => JSON.parse(m))
-      .filter((m) => m.type === 'complete');
+    const completeMessages = ws.sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'complete');
     expect(completeMessages).to.have.lengthOf(0);
     expect(ws.closeCalls).to.equal(1);
   });
@@ -357,9 +356,7 @@ describe('BackendClient.subscribeToUpdates', () => {
     ws.emitError();
 
     unsubscribe();
-    const completeMessages = ws.sent
-      .map((m) => JSON.parse(m))
-      .filter((m) => m.type === 'complete');
+    const completeMessages = ws.sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'complete');
     expect(completeMessages).to.have.lengthOf(0);
 
     // sendComplete catches errors from ws.send
@@ -468,7 +465,8 @@ describe('BackendClient.subscribeToUpdates', () => {
           throw new Error('ws init failed');
         }
       }
-      (globalThis as unknown as {WebSocket: typeof ThrowingWebSocket}).WebSocket = ThrowingWebSocket;
+      (globalThis as unknown as {WebSocket: typeof ThrowingWebSocket}).WebSocket =
+        ThrowingWebSocket;
       const throwingStates: ConnectionState[] = [];
       const unsubscribeThrowing = client.subscribeToUpdates(
         () => {},

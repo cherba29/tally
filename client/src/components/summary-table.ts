@@ -232,12 +232,7 @@ export class SummaryTable extends LitElement {
     return r.id ?? r.account?.name ?? r.title ?? String(rowIdx);
   }
 
-  onCellClick(
-    mouseEvent: MouseEvent,
-    rowId: string,
-    month: string,
-    isSummary: boolean
-  ) {
+  onCellClick(mouseEvent: MouseEvent, rowId: string, month: string, isSummary: boolean) {
     const anchorRect = (mouseEvent.currentTarget as HTMLElement | null)?.getBoundingClientRect();
     const options: CustomEventInit<CellClickEventData> = {
       detail: {
@@ -253,12 +248,7 @@ export class SummaryTable extends LitElement {
     this.dispatchEvent(new CustomEvent('cellclick', options));
   }
 
-  onAddSubCellClick(
-    mouseEvent: MouseEvent,
-    rowId: string,
-    month: string,
-    isSummary: boolean
-  ) {
+  onAddSubCellClick(mouseEvent: MouseEvent, rowId: string, month: string, isSummary: boolean) {
     const anchorRect = (mouseEvent.currentTarget as HTMLElement | null)?.getBoundingClientRect();
     const options: CustomEventInit<CellClickEventData> = {
       detail: {
@@ -339,11 +329,7 @@ export class SummaryTable extends LitElement {
     };
   }
 
-  private balanceTooltip(
-    c: GqlTableCell,
-    isSummary: boolean,
-    isExternal: boolean = false
-  ): string {
+  private balanceTooltip(c: GqlTableCell, isSummary: boolean, isExternal: boolean = false): string {
     const lines: string[] = [];
     const isUnset = c.balance === null || c.balance === undefined;
     const isBalProjected = !isUnset && Boolean(c.isProjected);
@@ -357,9 +343,7 @@ export class SummaryTable extends LitElement {
           : 'Summary ending balances are confirmed'
       );
     } else {
-      lines.push(
-        isBalProjected ? 'Balance is not confirmed (projected)' : 'Balance is confirmed'
-      );
+      lines.push(isBalProjected ? 'Balance is not confirmed (projected)' : 'Balance is confirmed');
     }
 
     if (!isSummary && c.hasProjectedTransfer) {
@@ -429,9 +413,11 @@ export class SummaryTable extends LitElement {
           class="${classMap(this.balanceCellClasses(c, isSummary, isExternal))}"
           title="${this.balanceTooltip(c, isSummary, isExternal)}"
         >
-          ${!isSummary && c.hasProjectedTransfer
-            ? html`<span class="pending-tx-marker" aria-hidden="true">&#x25F7;</span>`
-            : nothing}${currency(c.balance)}
+          ${
+            !isSummary && c.hasProjectedTransfer
+              ? html`<span class="pending-tx-marker" aria-hidden="true">&#x25F7;</span>`
+              : nothing
+          }${currency(c.balance)}
         </td>
         <td class="change">${isSummary ? c.percentChange : (c.percentChange ?? html`&#8734;`)}</td>
         <td
@@ -473,13 +459,15 @@ export class SummaryTable extends LitElement {
             ${this.months.map((m, idx) => {
               const pct = this.monthCompleteness[idx];
               return html`<th colspan="4">
-                ${m}${pct !== undefined && pct !== null
-                  ? html` <span
-                      class="month-completeness ${this.completenessClass(pct)}"
-                      title="Month completeness: ${pct.toFixed(1)}%"
-                      >${this.formatMonthCompleteness(pct)}</span
-                    >`
-                  : nothing}
+                ${m}${
+                  pct !== undefined && pct !== null
+                    ? html` <span
+                        class="month-completeness ${this.completenessClass(pct)}"
+                        title="Month completeness: ${pct.toFixed(1)}%"
+                        >${this.formatMonthCompleteness(pct)}</span
+                      >`
+                    : nothing
+                }
               </th>`;
             })}
           </tr>
@@ -530,9 +518,11 @@ export class SummaryTable extends LitElement {
                     @click="${(e: MouseEvent) => this.onTitleCellClick(e, r.id, r.account)}"
                   >
                     ${indentPrefix}
-                    ${account.url
-                      ? html`<a href="${account.url}" target="_blank">${account.name}</a>`
-                      : account.name}
+                    ${
+                      account.url
+                        ? html`<a href="${account.url}" target="_blank">${account.name}</a>`
+                        : account.name
+                    }
                   </td>
                   ${this.renderMonthCells(r.cells, rowId, false, Boolean(account.external))}
                 </tr>`;

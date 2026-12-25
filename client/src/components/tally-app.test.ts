@@ -180,8 +180,18 @@ describe('TallyApp popup refresh on reload', () => {
                 percentChange: 0,
                 annualizedPercentChange: 0,
                 unaccounted: 0,
-                startBalance: {amount: summaryAmount, date: '2025-01-01', desc: '', type: 'CONFIRMED'},
-                endBalance: {amount: summaryAmount, date: '2025-01-31', desc: '', type: 'CONFIRMED'},
+                startBalance: {
+                  amount: summaryAmount,
+                  date: '2025-01-01',
+                  desc: '',
+                  type: 'CONFIRMED',
+                },
+                endBalance: {
+                  amount: summaryAmount,
+                  date: '2025-01-31',
+                  desc: '',
+                  type: 'CONFIRMED',
+                },
               },
             },
           },
@@ -621,7 +631,9 @@ describe('TallyApp popup refresh on reload', () => {
   it('clears popup when statement, summary, or transfer-summary requests error or reject', async () => {
     // 1. Statement error & rejection
     el.backendClient.loadStatement = () =>
-      Promise.resolve({error: {message: 'not found'}}) as unknown as ReturnType<BackendClient['loadStatement']>;
+      Promise.resolve({error: {message: 'not found'}}) as unknown as ReturnType<
+        BackendClient['loadStatement']
+      >;
     getSummaryTable().dispatchEvent(
       new CustomEvent<CellClickEventData>('cellclick', {
         detail: {
@@ -656,7 +668,9 @@ describe('TallyApp popup refresh on reload', () => {
 
     // 2. Summary error, rejection, and empty fields
     el.backendClient.loadSummaryData = () =>
-      Promise.resolve({error: {message: 'summary err'}}) as unknown as ReturnType<BackendClient['loadSummaryData']>;
+      Promise.resolve({error: {message: 'summary err'}}) as unknown as ReturnType<
+        BackendClient['loadSummaryData']
+      >;
     getSummaryTable().dispatchEvent(
       new CustomEvent<CellClickEventData>('cellclick', {
         detail: {
@@ -673,7 +687,9 @@ describe('TallyApp popup refresh on reload', () => {
     expect(el.shadowRoot!.querySelector('balance-summary-tooltip')).to.equal(null);
 
     el.backendClient.loadSummaryData = () =>
-      Promise.reject(new Error('summary network')) as unknown as ReturnType<BackendClient['loadSummaryData']>;
+      Promise.reject(new Error('summary network')) as unknown as ReturnType<
+        BackendClient['loadSummaryData']
+      >;
     getSummaryTable().dispatchEvent(
       new CustomEvent<CellClickEventData>('cellclick', {
         detail: {
@@ -877,7 +893,9 @@ describe('TallyApp popup refresh on reload', () => {
     );
     resolveTransfers({data: {transfersSummary: {months: ['Feb2025'], data: []}}});
     // Close popup while second transfers request is in flight, then reject it
-    el.shadowRoot!.querySelector('balance-summary-tooltip')?.dispatchEvent(new CustomEvent('close'));
+    el.shadowRoot!.querySelector('balance-summary-tooltip')?.dispatchEvent(
+      new CustomEvent('close')
+    );
     rejectTransfers(new Error('stale transfers err'));
     await flush(el);
     expect(el.shadowRoot!.querySelector('transfers-summary-tooltip')).to.equal(null);
@@ -900,7 +918,9 @@ describe('TallyApp popup refresh on reload', () => {
 
     // 5. Rejected table reload surfaces error message and clears popup without unhandled rejection
     el.backendClient.loadTable = () =>
-      Promise.reject(new Error('backend unreachable')) as unknown as ReturnType<BackendClient['loadTable']>;
+      Promise.reject(new Error('backend unreachable')) as unknown as ReturnType<
+        BackendClient['loadTable']
+      >;
     onSubscriptionReload!();
     await flush(el);
     expect(el.shadowRoot!.querySelector('pre')!.textContent).to.equal('backend unreachable');
@@ -912,9 +932,7 @@ describe('TallyApp popup refresh on reload', () => {
     const waitPositioned = async () => {
       await flush(el);
       const child = el.shadowRoot!.querySelector('.toolTip')?.firstElementChild as
-        | {updateComplete?: Promise<unknown>}
-        | null
-        | undefined;
+        {updateComplete?: Promise<unknown>} | null | undefined;
       if (child?.updateComplete) {
         await child.updateComplete;
       }
@@ -1029,14 +1047,18 @@ describe('TallyApp popup refresh on reload', () => {
         new CustomEvent('copied', {detail: {text: '12.34'}, bubbles: true, composed: true})
       );
       await flush(el);
-      expect(el.shadowRoot!.querySelector('.toast')!.textContent).to.equal('Copied 12.34 to clipboard');
+      expect(el.shadowRoot!.querySelector('.toast')!.textContent).to.equal(
+        'Copied 12.34 to clipboard'
+      );
 
       // Trigger a second copy before first clears to exercise timer replacement
       getSummaryTable().dispatchEvent(
         new CustomEvent('copied', {detail: {text: '56.78'}, bubbles: true, composed: true})
       );
       await flush(el);
-      expect(el.shadowRoot!.querySelector('.toast')!.textContent).to.equal('Copied 56.78 to clipboard');
+      expect(el.shadowRoot!.querySelector('.toast')!.textContent).to.equal(
+        'Copied 56.78 to clipboard'
+      );
 
       timers[timers.length - 1]!();
       await flush(el);

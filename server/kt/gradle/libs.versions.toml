@@ -5,14 +5,13 @@ jackson-yaml = "2.21.0"
 kotest = "6.0.7"
 kotlin = "2.3.0"
 ktor = "3.2.0"
-logback = "1.4.14"
+logback = "1.5.18"
 mockk = "1.14.6"
 selfie = "3.0.0"
 
 [libraries]
 clikt-core = { module = "com.github.ajalt.clikt:clikt-core-jvm", version.ref = "clikt" }
 clikt-jvm = { module = "com.github.ajalt.clikt:clikt-jvm", version.ref = "clikt" }
-clikt-markdown = { module = "com.github.ajalt.clikt:clikt-markdown-jvm", version.ref = "clikt" }
 graphql-kotlin-ktor-server  = { module = "com.expediagroup:graphql-kotlin-ktor-server", version.ref = "graphql-ktor" }
 jackson-dataformat-yaml = { group = "com.fasterxml.jackson.dataformat", name="jackson-dataformat-yaml", version.ref = "jackson-yaml" }
 jackson-module-kotlin = { group = "com.fasterxml.jackson.module", name="jackson-module-kotlin", version.ref = "jackson-yaml" }
@@ -24,7 +23,6 @@ kotest-assertions-jvm = { module = "io.kotest:kotest-assertions-core-jvm", versi
 kotest-assertions-ktor = { module = "io.kotest:kotest-assertions-ktor", version.ref = "kotest"}
 kotest-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest"}
 kotest-junit5-jvm = { module = "io.kotest:kotest-runner-junit5-jvm", version.ref = "kotest"}
-kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest"}
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm", version = "1.10.2" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version = "1.10.2" }
 kotlinx-coroutines-test-jvm = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm", version = "1.10.2" }
@@ -32,10 +30,8 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime-jvm", vers
 kotlin-csv = { group = "com.jsoizo", name="kotlin-csv", version = "2.0.0" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version = "7.0.13" }
 
-ktor-client-content = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio", version.ref = "ktor" }
 ktor-server-config-yaml = { module = "io.ktor:ktor-server-config-yaml", version.ref = "ktor" }
-ktor-server-content = { group = "io.ktor", name = "ktor-server-content-negotiation", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
 ktor-server-cors = { group = "io.ktor", name = "ktor-server-cors", version.ref = "ktor" }
 ktor-server-di = { module = "io.ktor:ktor-server-di", version.ref = "ktor" }
@@ -47,9 +43,6 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 logback-core = { module = "ch.qos.logback:logback-core", version.ref = "logback" }
 mockk-jvm = { module = "io.mockk:mockk-jvm", version.ref = "mockk" }
 mockk-dsl-jvm = { module = "io.mockk:mockk-dsl-jvm", version.ref = "mockk" }
-kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
-selfie-kotest = { group = "com.diffplug.selfie", name = "selfie-runner-kotest", version.ref = "selfie" }
-selfie-kotest-jvm = { group = "com.diffplug.selfie", name = "selfie-runner-kotest-jvm", version.ref = "selfie" }
 selfie-lib = { group = "com.diffplug.selfie", name = "selfie-lib", version.ref = "selfie" }
 selfie-lib-jvm = { group = "com.diffplug.selfie", name = "selfie-lib-jvm", version.ref = "selfie" }
 selfie-junit5 = { group = "com.diffplug.selfie", name = "selfie-runner-junit5", version.ref = "selfie" }

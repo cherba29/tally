@@ -1,11 +1,10 @@
-import { assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
-import { type StatementEntry } from '../utils';
-import { type GqlSummaryStatement } from '../gql_types';
-import { BalanceSummaryTooltip } from './balance-summary-tooltip';
-import { Month } from '../month';
+import {assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
+import {type StatementEntry} from '../utils';
+import {type GqlSummaryStatement} from '../gql_types';
+import {BalanceSummaryTooltip} from './balance-summary-tooltip';
+import {Month} from '../month';
 
 describe('BalanceSummaryTooltip component', () => {
-
   it('renders with default property values', async () => {
     const accountName = 'test-account1';
     const startMonth = new Month(2026, 4);
@@ -16,14 +15,9 @@ describe('BalanceSummaryTooltip component', () => {
     const summary: GqlSummaryStatement | undefined = undefined;
 
     const element = await fixture<BalanceSummaryTooltip>(
-      html`<balance-summary-tooltip 
-        .accountName=${accountName}>
-        .startMonth=${startMonth}
-        .endMonth=${endMonth}
-        .statementEntries=${summaryEntries}
-        .summary=${summary}
-        @close=${closePopup}
-        @month-range-change=${monthRangeChange}
+      html`<balance-summary-tooltip .accountName=${accountName}>
+        .startMonth=${startMonth} .endMonth=${endMonth} .statementEntries=${summaryEntries}
+        .summary=${summary} @close=${closePopup} @month-range-change=${monthRangeChange}
       </balance-summary-tooltip>`
     );
 
@@ -89,7 +83,12 @@ describe('BalanceSummaryTooltip component', () => {
   it('sorts all columns interactively, remembers secondary order, and keeps Total row pinned at bottom', async () => {
     const startMonth = new Month(2026, 8);
     const endMonth = new Month(2026, 9);
-    const makeRow = (name: string, endAmt: number, change: number, unaccounted: number): StatementEntry => ({
+    const makeRow = (
+      name: string,
+      endAmt: number,
+      change: number,
+      unaccounted: number
+    ): StatementEntry => ({
       name,
       stmt: {
         name,
@@ -138,7 +137,9 @@ describe('BalanceSummaryTooltip component', () => {
     expect(getRowAccounts()).to.deep.equal(['1 checking', '2 brokerage', '3 savings']);
 
     // Click End Balance -> sorts descending; primary indicator appears; Total stays last.
-    const endBalHeader = element.shadowRoot!.querySelector<HTMLTableCellElement>('th[data-sort-col="endBalance"]')!;
+    const endBalHeader = element.shadowRoot!.querySelector<HTMLTableCellElement>(
+      'th[data-sort-col="endBalance"]'
+    )!;
     endBalHeader.click();
     await element.updateComplete;
     expect(endBalHeader.getAttribute('aria-sort')).to.equal('descending');
@@ -154,7 +155,9 @@ describe('BalanceSummaryTooltip component', () => {
 
     // Click Change -> Change becomes primary (desc), End Balance becomes secondary (asc, badge "2")
     // breaking the tie between checking (20000) and brokerage (90000) both having change=1000.
-    const changeHeader = element.shadowRoot!.querySelector<HTMLTableCellElement>('th[data-sort-col="change"]')!;
+    const changeHeader = element.shadowRoot!.querySelector<HTMLTableCellElement>(
+      'th[data-sort-col="change"]'
+    )!;
     changeHeader.click();
     await element.updateComplete;
     expect(changeHeader.getAttribute('aria-sort')).to.equal('descending');

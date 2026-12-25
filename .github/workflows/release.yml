@@ -113,6 +113,18 @@ jobs:
         working-directory: client
         run: pnpm exec playwright install chromium
 
+      - name: Typecheck client
+        working-directory: client
+        run: pnpm typecheck
+
+      - name: Lint client
+        working-directory: client
+        run: pnpm lint
+
+      - name: Check client formatting
+        working-directory: client
+        run: pnpm format:check
+
       - name: Build client
         working-directory: client
         run: pnpm build
@@ -154,9 +166,37 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Test and package fat JAR
+      - name: Lint, test, verify coverage, and package fat JAR
         working-directory: server/kt
-        run: ./gradlew test buildFatJar
+        run: ./gradlew check buildFatJar
+
+      - name: Cache pinned golden screenshot fonts
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/tally-golden-fonts
+          key: ${{ runner.os }}-golden-fonts-liberation-2.1.5-dejavu-2.37
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('client/pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        working-directory: client
+        run: pnpm exec playwright install chromium
+
+      - name: Verify golden screenshots
+        run: ./tally.sh screenshots --no-build
+
+      - name: Upload golden screenshot diffs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-screenshot-diffs
+          path: client/test-results/golden-screenshots
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload fat JAR artifact
         uses: actions/upload-artifact@v7

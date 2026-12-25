@@ -1,9 +1,9 @@
-import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import {LitElement, css, html, nothing, type PropertyValues} from 'lit';
+import {customElement, property} from 'lit/decorators.js';
 import * as d3 from 'd3';
-import { currency } from '../format';
-import { type GqlMonthTransferSummary } from '../gql_types';
-import { Month } from '../month';
+import {currency} from '../format';
+import {type GqlMonthTransferSummary} from '../gql_types';
+import {Month} from '../month';
 
 import './period-buttons';
 import {renderTooltipHeader} from './tooltip-helpers';
@@ -14,7 +14,6 @@ export interface TransfersSummaryMonthRangeChange {
   startMonth: Month | undefined;
   endMonth: Month;
 }
-
 
 @customElement('transfers-summary-tooltip')
 export class TransfersSummaryTooltip extends LitElement {
@@ -52,7 +51,7 @@ export class TransfersSummaryTooltip extends LitElement {
       }
     }
   }
-  
+
   onCloseButton() {
     this.dispatchEvent(new CustomEvent('close'));
   }
@@ -70,7 +69,12 @@ export class TransfersSummaryTooltip extends LitElement {
   }
 
   private renderIndexChart(): SVGSVGElement | typeof nothing {
-    if (!this.months || !this.monthlyData || this.months.length < 2 || this.monthlyData.length < 2) {
+    if (
+      !this.months ||
+      !this.monthlyData ||
+      this.months.length < 2 ||
+      this.monthlyData.length < 2
+    ) {
       return nothing;
     }
 
@@ -103,7 +107,8 @@ export class TransfersSummaryTooltip extends LitElement {
     const marginBottom = 30;
     const marginLeft = 40;
 
-    const x = d3.scaleUtc()
+    const x = d3
+      .scaleUtc()
       .domain(d3.extent(points, (d) => d.date) as [Date, Date])
       .range([marginLeft, width - marginRight])
       .clamp(true);
@@ -120,39 +125,53 @@ export class TransfersSummaryTooltip extends LitElement {
       },
     ];
 
-    const k =
-      Math.max(
-        1.05,
-        d3.max(series, ({values}) => d3.max(values, (d) => d.value)! / d3.min(values, (d) => d.value)!) || 1.05
-      );
-    const y = d3.scaleLog()
+    const k = Math.max(
+      1.05,
+      d3.max(
+        series,
+        ({values}) => d3.max(values, (d) => d.value)! / d3.min(values, (d) => d.value)!
+      ) || 1.05
+    );
+    const y = d3
+      .scaleLog()
       .domain([1 / k, k])
       .rangeRound([height - marginBottom, marginTop]);
 
-    const z = d3.scaleOrdinal(d3.schemeCategory10)
-      .domain(series.map((d) => d.key));
+    const z = d3.scaleOrdinal(d3.schemeCategory10).domain(series.map((d) => d.key));
 
     const bisect = d3.bisector<{date: Date; value: number}, Date>((d) => d.date).center;
 
-    const svg = d3.create('svg')
+    const svg = d3
+      .create('svg')
       .attr('width', width)
       .attr('height', height)
       .attr('viewBox', [0, 0, width, height])
-      .attr('style', 'max-width: 100%; height: auto; -webkit-tap-highlight-color: transparent; cursor: crosshair; display: block;');
+      .attr(
+        'style',
+        'max-width: 100%; height: auto; -webkit-tap-highlight-color: transparent; cursor: crosshair; display: block;'
+      );
 
     // Bottom axis
-    svg.append('g')
+    svg
+      .append('g')
       .attr('transform', `translate(0,${height - marginBottom})`)
-      .call(d3.axisBottom(x).ticks(Math.min(points.length, width / 80)).tickSizeOuter(0))
+      .call(
+        d3
+          .axisBottom(x)
+          .ticks(Math.min(points.length, width / 80))
+          .tickSizeOuter(0)
+      )
       .call((g) => g.select('.domain').remove());
 
     // Left axis
-    svg.append('g')
+    svg
+      .append('g')
       .attr('transform', `translate(${marginLeft},0)`)
       .call(d3.axisLeft(y).ticks(null, (d: d3.NumberValue) => +Number(d).toFixed(6) + '×'))
       .call((g) => g.select('.domain').remove())
       .call((g) =>
-        g.selectAll('.tick line')
+        g
+          .selectAll('.tick line')
           .clone()
           .attr('stroke-opacity', (d) => (d === 1 ? 0.4 : 0.1))
           .attr('x2', width - marginLeft - marginRight)
@@ -160,7 +179,8 @@ export class TransfersSummaryTooltip extends LitElement {
       .call((g) => {
         const lastTick = g.select('.tick:last-of-type text');
         if (!lastTick.empty()) {
-          lastTick.clone()
+          lastTick
+            .clone()
             .attr('x', 3)
             .attr('text-anchor', 'start')
             .attr('font-weight', 'bold')
@@ -168,7 +188,8 @@ export class TransfersSummaryTooltip extends LitElement {
         }
       });
 
-    const rule = svg.append('g')
+    const rule = svg
+      .append('g')
       .append('line')
       .attr('class', 'rule-line')
       .attr('y1', marginTop)
@@ -176,16 +197,15 @@ export class TransfersSummaryTooltip extends LitElement {
       .attr('stroke', 'black')
       .attr('stroke-opacity', 0.4);
 
-    const serie = svg.append('g')
-      .selectAll('g')
-      .data(series)
-      .join('g');
+    const serie = svg.append('g').selectAll('g').data(series).join('g');
 
-    const line = d3.line<{date: Date; value: number}>()
+    const line = d3
+      .line<{date: Date; value: number}>()
       .x((d) => x(d.date))
       .y((d) => y(d.value));
 
-    serie.append('path')
+    serie
+      .append('path')
       .attr('fill', 'none')
       .attr('stroke-width', 1.5)
       .attr('stroke-linejoin', 'round')
@@ -193,7 +213,8 @@ export class TransfersSummaryTooltip extends LitElement {
       .attr('stroke', (d) => z(d.key))
       .attr('d', (d) => line(d.values));
 
-    serie.append('text')
+    serie
+      .append('text')
       .attr('font-family', 'sans-serif')
       .attr('font-size', 10)
       .attr('font-weight', 'bold')
@@ -234,10 +255,8 @@ export class TransfersSummaryTooltip extends LitElement {
       return nothing;
     }
     return html`
-      ${renderTooltipHeader(
-        this.accountPath,
-        'Close transfers summary',
-        () => this.onCloseButton()
+      ${renderTooltipHeader(this.accountPath, 'Close transfers summary', () =>
+        this.onCloseButton()
       )}
       <div class="controls-bar">
         <period-buttons
@@ -269,28 +288,28 @@ export class TransfersSummaryTooltip extends LitElement {
           </tr>
         </thead>
         <tbody>
-        ${this.monthlyData.map(
-          (data, index) =>
-            html`<tr class="highlight">
-              <td align="middle">${index + 1}</td>
-              <td>${this.months[index]}</td>
-              <td align="right">${currency(data.internalTransfers)}</td>
-              <td align="right">${currency(data.externalTransfers)}</td>
-              <td align="right">${currency(data.totalMonthTransfers)}</td>
-              <td align="right">${currency(data.totalInternalTransfers)}</td>
-              <td align="right">${data.totalInternalTransfersPrct}</td>
-              <td align="right">${data.totalInternalTransfersAnnualPrct}</td>
-              <td align="right">${data.weightedInternalAge}</td>
-              <td align="right">${currency(data.totalExternalTransfers)}</td>
-              <td align="right">${data.totalExternalTransfersPrct}</td>
-              <td align="right">${data.totalExternalTransfersAnnualPrct}</td>
-              <td align="right">${data.weightedExternalAge}</td>
-              <td align="right">${currency(data.totalTransfers)}</td>
-              <td align="right">${data.totalAnnualPrct}</td>
-              <td align="right">${data.weightedAge}</td>
-              <td align="right">${currency(data.unaccounted)}</td>
-            </tr>`
-        )}
+          ${this.monthlyData.map(
+            (data, index) =>
+              html`<tr class="highlight">
+                <td align="middle">${index + 1}</td>
+                <td>${this.months[index]}</td>
+                <td align="right">${currency(data.internalTransfers)}</td>
+                <td align="right">${currency(data.externalTransfers)}</td>
+                <td align="right">${currency(data.totalMonthTransfers)}</td>
+                <td align="right">${currency(data.totalInternalTransfers)}</td>
+                <td align="right">${data.totalInternalTransfersPrct}</td>
+                <td align="right">${data.totalInternalTransfersAnnualPrct}</td>
+                <td align="right">${data.weightedInternalAge}</td>
+                <td align="right">${currency(data.totalExternalTransfers)}</td>
+                <td align="right">${data.totalExternalTransfersPrct}</td>
+                <td align="right">${data.totalExternalTransfersAnnualPrct}</td>
+                <td align="right">${data.weightedExternalAge}</td>
+                <td align="right">${currency(data.totalTransfers)}</td>
+                <td align="right">${data.totalAnnualPrct}</td>
+                <td align="right">${data.weightedAge}</td>
+                <td align="right">${currency(data.unaccounted)}</td>
+              </tr>`
+          )}
         </tbody>
       </table>
     `;

@@ -1,13 +1,13 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import {execFileSync, spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { comparePngBuffers, decodePng } from './png-diff.mjs';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+import {comparePngBuffers, decodePng} from './png-diff.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDir = path.resolve(__dirname, '..');
@@ -17,7 +17,7 @@ const defaultJarPath = path.join(repoRoot, 'server/kt/build/libs/tally-all.jar')
 const clientDistDir = path.join(clientDir, 'dist');
 const diffOutputDir = path.join(clientDir, 'test-results/golden-screenshots');
 
-const GOLDEN_VIEWPORT = { width: 1280, height: 800, deviceScaleFactor: 2 };
+const GOLDEN_VIEWPORT = {width: 1280, height: 800, deviceScaleFactor: 2};
 // Fixed local wall-clock date so default range (Nov2025..Jan2027) and Live timestamp (09:00:00)
 // are 100% deterministic across runs, dates, and timezones.
 const FROZEN_LOCAL_DATE_PARTS = [2026, 10, 27, 9, 0, 0, 0]; // 2026-11-27 09:00:00 local time
@@ -56,9 +56,10 @@ async function ensurePinnedFontConfig() {
     return null;
   }
 
-  const cacheRoot = process.env.TALLY_GOLDEN_FONTS_DIR || path.join(os.homedir(), '.cache', 'tally-golden-fonts');
+  const cacheRoot =
+    process.env.TALLY_GOLDEN_FONTS_DIR || path.join(os.homedir(), '.cache', 'tally-golden-fonts');
   const bundleDir = path.join(cacheRoot, PINNED_FONT_BUNDLE_VERSION);
-  fs.mkdirSync(bundleDir, { recursive: true });
+  fs.mkdirSync(bundleDir, {recursive: true});
 
   for (const archive of PINNED_FONT_ARCHIVES) {
     const sentinelPath = path.join(bundleDir, archive.sentinelFile);
@@ -69,7 +70,9 @@ async function ensurePinnedFontConfig() {
     console.log(`Downloading pinned golden screenshot font pack: ${archive.name}...`);
     const response = await fetch(archive.url);
     if (!response.ok) {
-      throw new Error(`Failed to download ${archive.url}: HTTP ${response.status} ${response.statusText}`);
+      throw new Error(
+        `Failed to download ${archive.url}: HTTP ${response.status} ${response.statusText}`
+      );
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     const actualSha256 = createHash('sha256').update(buffer).digest('hex');
@@ -82,18 +85,20 @@ async function ensurePinnedFontConfig() {
     const tmpArchive = path.join(bundleDir, `.${archive.name}.${process.pid}.tmp`);
     fs.writeFileSync(tmpArchive, buffer);
     try {
-      execFileSync('tar', [archive.tarFlag, tmpArchive, '-C', bundleDir], { stdio: 'inherit' });
+      execFileSync('tar', [archive.tarFlag, tmpArchive, '-C', bundleDir], {stdio: 'inherit'});
     } finally {
-      fs.rmSync(tmpArchive, { force: true });
+      fs.rmSync(tmpArchive, {force: true});
     }
 
     if (!fs.existsSync(sentinelPath)) {
-      throw new Error(`Expected font file missing after extracting ${archive.name}: ${sentinelPath}`);
+      throw new Error(
+        `Expected font file missing after extracting ${archive.name}: ${sentinelPath}`
+      );
     }
   }
 
   const fcCacheDir = path.join(bundleDir, 'fc-cache');
-  fs.mkdirSync(fcCacheDir, { recursive: true });
+  fs.mkdirSync(fcCacheDir, {recursive: true});
   const fontDirsXml = PINNED_FONT_ARCHIVES.map(
     (archive) => `  <dir>${xmlEscape(path.join(bundleDir, archive.fontDirRel))}</dir>`
   ).join('\n');
@@ -212,7 +217,7 @@ async function allocateFreePort() {
         srv.close(() => reject(new Error('Failed to allocate ephemeral port')));
         return;
       }
-      const { port } = address;
+      const {port} = address;
       srv.close((err) => (err ? reject(err) : resolve(port)));
     });
   });
@@ -237,11 +242,9 @@ async function waitForServer(targetUrl, serverProc, getLogs, timeoutMs = 25000) 
   throw new Error(`Timed out waiting for Tally server at ${targetUrl}.\n${getLogs()}`);
 }
 
-async function captureGoldenScreenshots({ jarPath, useClientDist }) {
+async function captureGoldenScreenshots({jarPath, useClientDist}) {
   if (!fs.existsSync(jarPath)) {
-    throw new Error(
-      `Fat JAR not found at ${jarPath}.\nBuild it first with:\n  ./tally.sh build`
-    );
+    throw new Error(`Fat JAR not found at ${jarPath}.\nBuild it first with:\n  ./tally.sh build`);
   }
 
   const port = await allocateFreePort();
@@ -300,7 +303,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
     });
 
     const context = await browser.newContext({
-      viewport: { width: GOLDEN_VIEWPORT.width, height: GOLDEN_VIEWPORT.height },
+      viewport: {width: GOLDEN_VIEWPORT.width, height: GOLDEN_VIEWPORT.height},
       deviceScaleFactor: GOLDEN_VIEWPORT.deviceScaleFactor,
     });
     const page = await context.newPage();
@@ -333,7 +336,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
       Date = FixedDate;
     }, FROZEN_LOCAL_DATE_PARTS);
 
-    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(url, {waitUntil: 'networkidle', timeout: 30000});
 
     await page.waitForFunction(
       () => {
@@ -350,7 +353,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
         );
       },
       undefined,
-      { timeout: 15000 }
+      {timeout: 15000}
     );
     await page.evaluate(() => document.fonts.ready);
     await new Promise((r) => setTimeout(r, 250));
@@ -369,7 +372,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
         height: Math.min(800, Math.ceil(rect.bottom + 24)),
       };
     });
-    const mainBuffer = Buffer.from(await page.screenshot({ clip: clipMain }));
+    const mainBuffer = Buffer.from(await page.screenshot({clip: clipMain}));
 
     // 2. Open checking Nov2026 statement popup
     const cellCenter = await page.evaluate(() => {
@@ -388,7 +391,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
       const cells = row.querySelectorAll('td');
       const balanceCell = cells[1 + (monthIdx - 1) * 4 + 1];
       const r = balanceCell.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
     });
 
     await page.mouse.click(cellCenter.x, cellCenter.y);
@@ -405,7 +408,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
         );
       },
       undefined,
-      { timeout: 10000 }
+      {timeout: 10000}
     );
     await new Promise((r) => setTimeout(r, 200));
 
@@ -421,7 +424,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
       const badge = row.querySelectorAll('td')[3]?.querySelector('button.recurring-badge');
       if (!badge) throw new Error('Recurring badge not found on Electric & gas utility');
       const r = badge.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
     });
 
     await page.mouse.click(badgePt.x, badgePt.y);
@@ -439,7 +442,7 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
         );
       },
       undefined,
-      { timeout: 10000 }
+      {timeout: 10000}
     );
     // Move mouse away from table rows so no incidental hover state affects the screenshot.
     await page.mouse.move(0, 0);
@@ -460,10 +463,12 @@ async function captureGoldenScreenshots({ jarPath, useClientDist }) {
         height: Math.min(800, Math.ceil(Math.max(t.bottom, p.bottom, s.bottom) + 24)),
       };
     });
-    const statementBuffer = Buffer.from(await page.screenshot({ clip: clipStatement }));
+    const statementBuffer = Buffer.from(await page.screenshot({clip: clipStatement}));
 
     if (pageErrors.length > 0) {
-      throw new Error(`Browser console/page errors during screenshot capture:\n${pageErrors.join('\n')}`);
+      throw new Error(
+        `Browser console/page errors during screenshot capture:\n${pageErrors.join('\n')}`
+      );
     }
 
     return [
@@ -510,11 +515,11 @@ async function main() {
   if (opts.update) {
     for (const item of captures) {
       fs.writeFileSync(item.goldenPath, item.actualBuffer);
-      const { width, height } = decodePng(item.actualBuffer);
+      const {width, height} = decodePng(item.actualBuffer);
       const rel = path.relative(repoRoot, item.goldenPath);
       console.log(`UPDATED ${rel} (${width}x${height}, ${item.actualBuffer.length} bytes)`);
     }
-    fs.rmSync(diffOutputDir, { recursive: true, force: true });
+    fs.rmSync(diffOutputDir, {recursive: true, force: true});
     return;
   }
 
@@ -523,10 +528,12 @@ async function main() {
     const rel = path.relative(repoRoot, item.goldenPath);
     if (!fs.existsSync(item.goldenPath)) {
       failed = true;
-      fs.mkdirSync(diffOutputDir, { recursive: true });
+      fs.mkdirSync(diffOutputDir, {recursive: true});
       const actualOut = path.join(diffOutputDir, item.name.replace(/\.png$/, '.actual.png'));
       fs.writeFileSync(actualOut, item.actualBuffer);
-      console.error(`FAIL ${rel}: golden file does not exist (actual saved to ${path.relative(repoRoot, actualOut)})`);
+      console.error(
+        `FAIL ${rel}: golden file does not exist (actual saved to ${path.relative(repoRoot, actualOut)})`
+      );
       continue;
     }
 
@@ -542,7 +549,7 @@ async function main() {
       );
     } else {
       failed = true;
-      fs.mkdirSync(diffOutputDir, { recursive: true });
+      fs.mkdirSync(diffOutputDir, {recursive: true});
       const base = item.name.replace(/\.png$/, '');
       const actualOut = path.join(diffOutputDir, `${base}.actual.png`);
       fs.writeFileSync(actualOut, item.actualBuffer);
@@ -575,7 +582,7 @@ If the visual change is intentional, update the golden screenshots with:
 `);
     process.exitCode = 1;
   } else {
-    fs.rmSync(diffOutputDir, { recursive: true, force: true });
+    fs.rmSync(diffOutputDir, {recursive: true, force: true});
   }
 }
 

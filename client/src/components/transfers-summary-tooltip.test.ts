@@ -1,6 +1,6 @@
-import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
-import { type GqlMonthTransferSummary } from '../gql_types';
-import { TransfersSummaryTooltip } from './transfers-summary-tooltip';
+import {assert, assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
+import {type GqlMonthTransferSummary} from '../gql_types';
+import {TransfersSummaryTooltip} from './transfers-summary-tooltip';
 
 describe('TransferSummaryTooltip component', () => {
   it('is defined', () => {
@@ -12,40 +12,43 @@ describe('TransferSummaryTooltip component', () => {
     const closePopup = () => {};
     const accountPath = 'john/internal/test-account1';
     const months: string[] = ['Jul2026', 'Jun2026'];
-    const monthlyData: GqlMonthTransferSummary[] = [{
-      externalTransfers: 100,
-      internalTransfers: 50,
-      totalExternalTransfers: 200,
-      totalInternalTransfers: 300,
-      weightedInternalAge: 2.7,
-      weightedExternalAge: 1.7,
-      totalExternalTransfersAnnualPrct: 0,
-      totalExternalTransfersPrct: 0,
-      totalInternalTransfersAnnualPrct: 0,
-      totalInternalTransfersPrct: 0,
-      totalMonthTransfers: 11,
-      totalTransfers: 160,
-      totalAnnualPrct: 1.2,
-      weightedAge: 2.2,
-      unaccounted: 15
-    }, {
-      externalTransfers: 101,
-      internalTransfers: 51,
-      totalExternalTransfers: 201,
-      totalInternalTransfers: 301,
-      weightedInternalAge: 2.8,
-      weightedExternalAge: 1.8,
-      totalExternalTransfersAnnualPrct: 20,
-      totalExternalTransfersPrct: 0.1,
-      totalInternalTransfersAnnualPrct: 0,
-      totalInternalTransfersPrct: 0,
-      totalMonthTransfers: 152,
-      totalTransfers: 152,
-      totalAnnualPrct: 1.4,
-      weightedAge: 2.4,
-      unaccounted: 10
-    }];
-    
+    const monthlyData: GqlMonthTransferSummary[] = [
+      {
+        externalTransfers: 100,
+        internalTransfers: 50,
+        totalExternalTransfers: 200,
+        totalInternalTransfers: 300,
+        weightedInternalAge: 2.7,
+        weightedExternalAge: 1.7,
+        totalExternalTransfersAnnualPrct: 0,
+        totalExternalTransfersPrct: 0,
+        totalInternalTransfersAnnualPrct: 0,
+        totalInternalTransfersPrct: 0,
+        totalMonthTransfers: 11,
+        totalTransfers: 160,
+        totalAnnualPrct: 1.2,
+        weightedAge: 2.2,
+        unaccounted: 15,
+      },
+      {
+        externalTransfers: 101,
+        internalTransfers: 51,
+        totalExternalTransfers: 201,
+        totalInternalTransfers: 301,
+        weightedInternalAge: 2.8,
+        weightedExternalAge: 1.8,
+        totalExternalTransfersAnnualPrct: 20,
+        totalExternalTransfersPrct: 0.1,
+        totalInternalTransfersAnnualPrct: 0,
+        totalInternalTransfersPrct: 0,
+        totalMonthTransfers: 152,
+        totalTransfers: 152,
+        totalAnnualPrct: 1.4,
+        weightedAge: 2.4,
+        unaccounted: 10,
+      },
+    ];
+
     const monthRangeChange = () => {};
 
     const element = await fixture<TransfersSummaryTooltip>(
@@ -146,7 +149,7 @@ describe('TransferSummaryTooltip component', () => {
     setTimeout(() => {
       button.click();
     });
-    const { detail } = await oneEvent(element, 'month-range-change');
+    const {detail} = await oneEvent(element, 'month-range-change');
     // 9 months back from Jul2026 is Nov2025.
     expect(detail.startMonth.toString()).to.equal('Nov2025');
     expect(detail.endMonth.toString()).to.equal('Jul2026');
@@ -161,9 +164,9 @@ describe('TransferSummaryTooltip component', () => {
     const accountPath = 'john/internal/test-account1';
     const months: string[] = ['Jul2026', 'Jun2026', 'May2026'];
     const monthlyData: GqlMonthTransferSummary[] = [
-      { totalTransfers: 300 } as GqlMonthTransferSummary,
-      { totalTransfers: 200 } as GqlMonthTransferSummary,
-      { totalTransfers: 100 } as GqlMonthTransferSummary,
+      {totalTransfers: 300} as GqlMonthTransferSummary,
+      {totalTransfers: 200} as GqlMonthTransferSummary,
+      {totalTransfers: 100} as GqlMonthTransferSummary,
     ];
 
     const element = await fixture<TransfersSummaryTooltip>(
@@ -179,7 +182,7 @@ describe('TransferSummaryTooltip component', () => {
     const rule = svg.querySelector('line.rule-line')!;
     expect(rule).to.exist;
 
-    svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 100, bubbles: true }));
+    svg.dispatchEvent(new MouseEvent('mousemove', {clientX: 200, clientY: 100, bubbles: true}));
     const updatedTransform = rule.getAttribute('transform');
     expect(updatedTransform).to.be.a('string');
   });

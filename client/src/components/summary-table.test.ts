@@ -1,6 +1,6 @@
-import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
-import { type CellClickEventData, SummaryTable } from './summary-table';
-import { type GqlTableRow } from '../gql_types'
+import {assert, assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
+import {type CellClickEventData, SummaryTable} from './summary-table';
+import {type GqlTableRow} from '../gql_types';
 
 describe('SummaryTable component', () => {
   it('is defined', () => {
@@ -9,7 +9,9 @@ describe('SummaryTable component', () => {
   });
 
   it('renders with default property values', async () => {
-    const onCellClick = (e: CustomEvent) => { console.log(e); };
+    const onCellClick = (e: CustomEvent) => {
+      console.log(e);
+    };
     const months: string[] = [];
     const rows: GqlTableRow[] = [];
 
@@ -24,7 +26,7 @@ describe('SummaryTable component', () => {
     // Drill into the Shadow DOM to verify content.
     expect(element.shadowRoot).not.to.be.null;
     assertShadowDomEqual(
-      element, 
+      element,
       `<table>
         <thead>
           <tr><th>Account</th></tr>
@@ -37,7 +39,9 @@ describe('SummaryTable component', () => {
   });
 
   it('renders over multiple months', async () => {
-    const onCellClick = (e: CustomEvent) => { console.log(e); };
+    const onCellClick = (e: CustomEvent) => {
+      console.log(e);
+    };
     const months: string[] = ['Aug2026', 'Jul2026'];
     const rows: GqlTableRow[] = [];
 
@@ -52,7 +56,7 @@ describe('SummaryTable component', () => {
     // Drill into the Shadow DOM to verify content.
     expect(element.shadowRoot).not.to.be.null;
     assertShadowDomEqual(
-      element, 
+      element,
       `<table>
         <thead>
           <tr>
@@ -97,38 +101,41 @@ describe('SummaryTable component', () => {
           phone: '',
           summary: false,
           url: '',
-          userName: ''
+          userName: '',
         },
-        cells: [{
-          addSub: 0,
-          annualizedPercentChange: 0,
-          balanced: false,
-          hasProjectedTransfer: false,
-          isClosed: false,
-          isCovered: false,
-          isProjected: false,
-          isProjectedCovered: false,
-          month: 'Aug2026',
-          percentChange: 0
-        }, {
-          addSub: 0,
-          annualizedPercentChange: 0,
-          balanced: false,
-          hasProjectedTransfer: false,
-          isClosed: false,
-          isCovered: false,
-          isProjected: false,
-          isProjectedCovered: false,
-          month: 'Jul2026',
-          percentChange: 0
-        }],
+        cells: [
+          {
+            addSub: 0,
+            annualizedPercentChange: 0,
+            balanced: false,
+            hasProjectedTransfer: false,
+            isClosed: false,
+            isCovered: false,
+            isProjected: false,
+            isProjectedCovered: false,
+            month: 'Aug2026',
+            percentChange: 0,
+          },
+          {
+            addSub: 0,
+            annualizedPercentChange: 0,
+            balanced: false,
+            hasProjectedTransfer: false,
+            isClosed: false,
+            isCovered: false,
+            isProjected: false,
+            isProjectedCovered: false,
+            month: 'Jul2026',
+            percentChange: 0,
+          },
+        ],
         id: 'internal',
         indent: 0,
         isInactive: false,
         isNormal: true,
         isSpace: false,
         isTotal: true,
-        title: 'internal'
+        title: 'internal',
       },
       {
         account: {
@@ -146,44 +153,47 @@ describe('SummaryTable component', () => {
           phone: '',
           summary: false,
           url: '',
-          userName: ''
+          userName: '',
         },
-        cells: [{
-          addSub: 0,
-          annualizedPercentChange: 0,
-          balanced: false,
-          hasProjectedTransfer: false,
-          isClosed: false,
-          isCovered: false,
-          isProjected: false,
-          isProjectedCovered: false,
-          month: 'Aug2026',
-          percentChange: 0
-        }, {
-          addSub: 0,
-          annualizedPercentChange: 0,
-          balanced: false,
-          hasProjectedTransfer: false,
-          isClosed: false,
-          isCovered: false,
-          isProjected: false,
-          isProjectedCovered: false,
-          month: 'Jul2026',
-          percentChange: 0
-        }],
+        cells: [
+          {
+            addSub: 0,
+            annualizedPercentChange: 0,
+            balanced: false,
+            hasProjectedTransfer: false,
+            isClosed: false,
+            isCovered: false,
+            isProjected: false,
+            isProjectedCovered: false,
+            month: 'Aug2026',
+            percentChange: 0,
+          },
+          {
+            addSub: 0,
+            annualizedPercentChange: 0,
+            balanced: false,
+            hasProjectedTransfer: false,
+            isClosed: false,
+            isCovered: false,
+            isProjected: false,
+            isProjectedCovered: false,
+            month: 'Jul2026',
+            percentChange: 0,
+          },
+        ],
         id: 'internal/test-account1',
         indent: 0,
         isInactive: false,
         isNormal: true,
         isSpace: false,
         isTotal: false,
-        title: 'test-account1'
-      }
+        title: 'test-account1',
+      },
     ];
     let cellClickedData: CellClickEventData | null = null;
-    const onCellClick = (e: CustomEvent<CellClickEventData>) => { 
+    const onCellClick = (e: CustomEvent<CellClickEventData>) => {
       cellClickedData = e.detail;
-     };
+    };
 
     const element = await fixture<SummaryTable>(
       html`<summary-table
@@ -196,7 +206,7 @@ describe('SummaryTable component', () => {
     // Drill into the Shadow DOM to verify content.
     expect(element.shadowRoot).not.to.be.null;
     assertShadowDomEqual(
-      element, 
+      element,
       `<table>
         <thead>
           <tr>
@@ -246,7 +256,7 @@ describe('SummaryTable component', () => {
     setTimeout(() => {
       balanceCell.click();
     });
-    const { detail } = await oneEvent(element, 'cellclick');
+    const {detail} = await oneEvent(element, 'cellclick');
     expect(cellClickedData!.rowId).to.equal('internal');
     expect(detail.rowId).to.equal('internal');
     expect(detail.month.toString()).to.equal('Aug2026');
@@ -775,7 +785,9 @@ describe('SummaryTable component', () => {
     );
 
     const badges = Array.from(
-      element.shadowRoot!.querySelectorAll<HTMLSpanElement>('thead tr:first-child th .month-completeness')
+      element.shadowRoot!.querySelectorAll<HTMLSpanElement>(
+        'thead tr:first-child th .month-completeness'
+      )
     );
     expect(badges.map((b) => b.textContent)).to.deep.equal(['0%', '1%', '87%', '99%', '100%']);
     expect(badges.map((b) => b.className)).to.deep.equal([
@@ -923,18 +935,28 @@ describe('SummaryTable component', () => {
     const summaryBal = element.shadowRoot!.querySelector('#row-0 td.balance') as HTMLElement;
     const summaryUnacc = element.shadowRoot!.querySelector('#row-0 td.unaccounted') as HTMLElement;
     expect(summaryBal.classList.contains('projected')).to.equal(true);
-    expect(summaryBal.getAttribute('title')).to.include('Summary includes unconfirmed (projected) balances');
+    expect(summaryBal.getAttribute('title')).to.include(
+      'Summary includes unconfirmed (projected) balances'
+    );
     expect(summaryUnacc.getAttribute('title')).to.include('Unaccounted discrepancy: -12.50');
 
     // Confirmed balance with pending transactions: NOT styled as projected balance, shows ◷ marker
-    const confirmedPendingBal = element.shadowRoot!.querySelector('#row-1 td.balance') as HTMLElement;
-    const confirmedPendingUnacc = element.shadowRoot!.querySelector('#row-1 td.accounted') as HTMLElement;
+    const confirmedPendingBal = element.shadowRoot!.querySelector(
+      '#row-1 td.balance'
+    ) as HTMLElement;
+    const confirmedPendingUnacc = element.shadowRoot!.querySelector(
+      '#row-1 td.accounted'
+    ) as HTMLElement;
     expect(confirmedPendingBal.classList.contains('projected')).to.equal(false);
     expect(confirmedPendingBal.classList.contains('has-pending-tx')).to.equal(true);
     expect(confirmedPendingBal.textContent).to.include('◷');
     expect(confirmedPendingBal.getAttribute('title')).to.include('Balance is confirmed');
-    expect(confirmedPendingBal.getAttribute('title')).to.include('Has pending (projected) transactions');
-    expect(confirmedPendingUnacc.getAttribute('title')).to.include('Balanced (unaccounted is 0.00)');
+    expect(confirmedPendingBal.getAttribute('title')).to.include(
+      'Has pending (projected) transactions'
+    );
+    expect(confirmedPendingUnacc.getAttribute('title')).to.include(
+      'Balanced (unaccounted is 0.00)'
+    );
 
     // Projected balance + uncovered negative balance on internal account
     const uncoveredBal = element.shadowRoot!.querySelector('#row-2 td.balance') as HTMLElement;
@@ -949,6 +971,8 @@ describe('SummaryTable component', () => {
     const externalBal = element.shadowRoot!.querySelector('#row-3 td.balance') as HTMLElement;
     expect(externalBal.classList.contains('coverage-uncovered')).to.equal(false);
     expect(externalBal.classList.contains('coverage-projected')).to.equal(false);
-    expect(externalBal.getAttribute('title')).to.equal('Balance is confirmed\nClick to view statement');
+    expect(externalBal.getAttribute('title')).to.equal(
+      'Balance is confirmed\nClick to view statement'
+    );
   });
 });

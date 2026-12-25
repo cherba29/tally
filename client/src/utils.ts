@@ -51,4 +51,5 @@ export interface HeadingPopupData {
   account: GqlAccount;
 }
 
-export type PopupData = PopupMonthSummaryData | PopupTransferSummaryData | PopupMonthData | HeadingPopupData;
+export type PopupData =
+  PopupMonthSummaryData | PopupTransferSummaryData | PopupMonthData | HeadingPopupData;

@@ -1,9 +1,5 @@
 import {dateFormat} from './format';
-import {
-  type MultiSortCriterion,
-  type SortDirection,
-  updateMultiColumnSort,
-} from './sort-utils';
+import {type MultiSortCriterion, type SortDirection, updateMultiColumnSort} from './sort-utils';
 import {type StatementEntry} from './utils';
 
 export type SummarySortColumn =
@@ -111,7 +107,8 @@ function compareBySummaryColumn(
       const nameA = a.name.split('/').pop() ?? a.name;
       const nameB = b.name.split('/').pop() ?? b.name;
       const cmp = nameA.localeCompare(nameB, undefined, {sensitivity: 'base'});
-      const result = cmp !== 0 ? cmp : a.name.localeCompare(b.name, undefined, {sensitivity: 'base'});
+      const result =
+        cmp !== 0 ? cmp : a.name.localeCompare(b.name, undefined, {sensitivity: 'base'});
       return direction === 'asc' ? result : -result;
     }
     case 'startDate':
@@ -139,7 +136,11 @@ function compareBySummaryColumn(
         direction
       );
     case 'change':
-      return compareNullableNumbers(parseNumeric(a.stmt.change), parseNumeric(b.stmt.change), direction);
+      return compareNullableNumbers(
+        parseNumeric(a.stmt.change),
+        parseNumeric(b.stmt.change),
+        direction
+      );
     case 'percentChange':
       return compareNullableNumbers(
         parseNumeric(a.stmt.percentChange),
@@ -153,13 +154,29 @@ function compareBySummaryColumn(
         direction
       );
     case 'inFlows':
-      return compareNullableNumbers(parseNumeric(a.stmt.inFlows), parseNumeric(b.stmt.inFlows), direction);
+      return compareNullableNumbers(
+        parseNumeric(a.stmt.inFlows),
+        parseNumeric(b.stmt.inFlows),
+        direction
+      );
     case 'outFlows':
-      return compareNullableNumbers(parseNumeric(a.stmt.outFlows), parseNumeric(b.stmt.outFlows), direction);
+      return compareNullableNumbers(
+        parseNumeric(a.stmt.outFlows),
+        parseNumeric(b.stmt.outFlows),
+        direction
+      );
     case 'addSub':
-      return compareNullableNumbers(parseNumeric(a.stmt.addSub), parseNumeric(b.stmt.addSub), direction);
+      return compareNullableNumbers(
+        parseNumeric(a.stmt.addSub),
+        parseNumeric(b.stmt.addSub),
+        direction
+      );
     case 'income':
-      return compareNullableNumbers(parseNumeric(a.stmt.income), parseNumeric(b.stmt.income), direction);
+      return compareNullableNumbers(
+        parseNumeric(a.stmt.income),
+        parseNumeric(b.stmt.income),
+        direction
+      );
     case 'expenses':
       return compareNullableNumbers(
         parseNumeric(a.stmt.totalPayments),

@@ -19,7 +19,7 @@ export function currency(value: number | undefined | null): TemplateResult {
 }
 
 export function isProjected(balance: GqlBalance | undefined | null): boolean {
-  return (balance?.type ?? "UNKNOWN") !== "CONFIRMED";
+  return (balance?.type ?? 'UNKNOWN') !== 'CONFIRMED';
 }
 
 export function formatCadence(cadence: string | undefined | null): string {

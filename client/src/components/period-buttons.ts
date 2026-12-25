@@ -21,7 +21,10 @@ export enum SummaryView {
   YEAR_MAX = 'Max',
 }
 
-export function mapViewToMonths(viewMonthRange: SummaryView, currentMonth: Month): number | undefined {
+export function mapViewToMonths(
+  viewMonthRange: SummaryView,
+  currentMonth: Month
+): number | undefined {
   switch (viewMonthRange) {
     case SummaryView.MONTH_1:
       return 1;

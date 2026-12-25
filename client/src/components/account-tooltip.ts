@@ -37,9 +37,11 @@ export class AccountTooltip extends LitElement {
         <tr>
           <td>Account</td>
           <td>
-            ${this.account.url
-              ? html`<a href="${this.account.url}" target="_blank">${this.account.name}</a>`
-              : this.account.name}
+            ${
+              this.account.url
+                ? html`<a href="${this.account.url}" target="_blank">${this.account.name}</a>`
+                : this.account.name
+            }
           </td>
         </tr>
         <tr>

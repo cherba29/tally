@@ -555,13 +555,23 @@ export class BackendClient {
                 activeSubId = null;
               }
               onReload();
-              if (!isClosed && !isSuspended && ws === socket && socket.readyState === WebSocket.OPEN) {
+              if (
+                !isClosed &&
+                !isSuspended &&
+                ws === socket &&
+                socket.readyState === WebSocket.OPEN
+              ) {
                 clearResubscribeTimeout();
                 const delay = resubscribeDelayMs;
                 resubscribeDelayMs = Math.min(resubscribeDelayMs * 2, MAX_BACKOFF_DELAY_MS);
                 resubscribeTimeout = setTimeout(() => {
                   resubscribeTimeout = null;
-                  if (!isClosed && !isSuspended && ws === socket && socket.readyState === WebSocket.OPEN) {
+                  if (
+                    !isClosed &&
+                    !isSuspended &&
+                    ws === socket &&
+                    socket.readyState === WebSocket.OPEN
+                  ) {
                     sendSubscribe(socket);
                   }
                 }, delay);

@@ -1,6 +1,6 @@
-import { assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
-import { mapViewToMonths, PeriodButtons, SummaryView } from './period-buttons';
-import { Month } from '../month';
+import {assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
+import {mapViewToMonths, PeriodButtons, SummaryView} from './period-buttons';
+import {Month} from '../month';
 
 describe('PeriodButtons component', () => {
   it('maps every SummaryView enum value to expected month count', () => {
@@ -29,7 +29,10 @@ describe('PeriodButtons component', () => {
     const onButtonClick = (_: CustomEvent) => {};
     const currentMonth = new Month(2026, 6);
     const element = await fixture<PeriodButtons>(
-      html`<period-buttons .currentMonth=${currentMonth} @button-click=${onButtonClick}></period-buttons>`
+      html`<period-buttons
+        .currentMonth=${currentMonth}
+        @button-click=${onButtonClick}
+      ></period-buttons>`
     );
 
     expect(element.shadowRoot).not.to.be.null;

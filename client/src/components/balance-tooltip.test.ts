@@ -1,6 +1,6 @@
-import { assert, assertShadowDomEqual, html, fixture, expect, oneEvent } from '../test-utils';
-import { BalanceTooltip, type RecurringClickEventData } from './balance-tooltip';
-import { type GqlStatement } from '../gql_types';
+import {assert, assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
+import {BalanceTooltip, type RecurringClickEventData} from './balance-tooltip';
+import {type GqlStatement} from '../gql_types';
 
 describe('BalanceTooltip component', () => {
   it('is defined', () => {
@@ -15,7 +15,7 @@ describe('BalanceTooltip component', () => {
     const closePopup = () => {};
 
     const element = await fixture<BalanceTooltip>(
-      html`<balance-tooltip 
+      html`<balance-tooltip
         .accountName=${accountName}
         .month=${month}
         .stmt=${statement}
@@ -314,7 +314,9 @@ describe('BalanceTooltip component', () => {
     expect(badge!.getAttribute('title')).to.include('5 occurrences');
 
     // Non-recurring row has no badge in Recurrence column
-    expect(rows[1]!.querySelectorAll('td')[3]!.querySelector('button.recurring-badge')).to.equal(null);
+    expect(rows[1]!.querySelectorAll('td')[3]!.querySelector('button.recurring-badge')).to.equal(
+      null
+    );
 
     // Clicking badge dispatches bubbling recurring-click event and stops native click propagation
     let parentClicked = false;
@@ -417,7 +419,9 @@ describe('BalanceTooltip component', () => {
     // String "0" from GraphQL Long scalar is treated as balanced (not non-zero alert)
     element.stmt = {...stmt, unaccounted: '0' as unknown as number};
     await element.updateComplete;
-    expect(element.shadowRoot!.querySelector('.reconciliation-bar.unaccounted-alert')).to.equal(null);
+    expect(element.shadowRoot!.querySelector('.reconciliation-bar.unaccounted-alert')).to.equal(
+      null
+    );
     expect(element.shadowRoot!.querySelector('.unaccounted-pill.balanced')!.textContent).to.include(
       'Unaccounted: 0.00'
     );
@@ -425,7 +429,9 @@ describe('BalanceTooltip component', () => {
     // Non-zero string "-1250" from GraphQL Long scalar triggers alert state
     element.stmt = {...stmt, unaccounted: '-1250' as unknown as number};
     await element.updateComplete;
-    expect(element.shadowRoot!.querySelector('.reconciliation-bar.unaccounted-alert')).to.not.equal(null);
+    expect(element.shadowRoot!.querySelector('.reconciliation-bar.unaccounted-alert')).to.not.equal(
+      null
+    );
     expect(element.shadowRoot!.querySelector('.unaccounted-pill.nonzero')!.textContent).to.include(
       'Unaccounted: -12.50'
     );
@@ -490,12 +496,12 @@ describe('BalanceTooltip component', () => {
     const header = (col: string) =>
       element.shadowRoot!.querySelector<HTMLElement>(`th[data-sort-col="${col}"]`)!;
     const descriptions = () =>
-      Array.from(element.shadowRoot!.querySelectorAll('tr.highlight')).map(
-        (tr) => tr.querySelectorAll('td')[2]!.textContent!.trim()
+      Array.from(element.shadowRoot!.querySelectorAll('tr.highlight')).map((tr) =>
+        tr.querySelectorAll('td')[2]!.textContent!.trim()
       );
     const balances = () =>
-      Array.from(element.shadowRoot!.querySelectorAll('tr.highlight')).map(
-        (tr) => tr.querySelectorAll('td')[7]!.textContent!.trim()
+      Array.from(element.shadowRoot!.querySelectorAll('tr.highlight')).map((tr) =>
+        tr.querySelectorAll('td')[7]!.textContent!.trim()
       );
 
     // Index column is not sortable

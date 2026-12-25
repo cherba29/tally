@@ -25,9 +25,7 @@ async function elementUpdated(el: Element): Promise<void> {
   }
 }
 
-export async function fixture<T extends Element>(
-  template: TemplateResult
-): Promise<T> {
+export async function fixture<T extends Element>(template: TemplateResult): Promise<T> {
   const wrapper = document.createElement('div');
   document.body.appendChild(wrapper);
   fixtureWrappers.add(wrapper);
@@ -46,11 +44,7 @@ export function oneEvent<T = any>(
   eventName: string
 ): Promise<CustomEvent<T>> {
   return new Promise((resolve) => {
-    eventTarget.addEventListener(
-      eventName,
-      (ev) => resolve(ev as CustomEvent<T>),
-      {once: true}
-    );
+    eventTarget.addEventListener(eventName, (ev) => resolve(ev as CustomEvent<T>), {once: true});
   });
 }
 
@@ -108,9 +102,7 @@ function serializeAttributes(el: Element): string {
   return (
     ' ' +
     attrs
-      .map(({name, value}) =>
-        value === '' ? name : `${name}="${escapeAttrValue(value)}"`
-      )
+      .map(({name, value}) => (value === '' ? name : `${name}="${escapeAttrValue(value)}"`))
       .join(' ')
   );
 }
@@ -122,9 +114,7 @@ function serializeChildNodes(parent: ParentNode, indent: number): string[] {
   const pad = '  '.repeat(indent);
 
   // Merge adjacent text nodes (Lit inserts comment markers between text chunks).
-  const nodes = Array.from(parent.childNodes).filter(
-    (node) => node.nodeType !== Node.COMMENT_NODE
-  );
+  const nodes = Array.from(parent.childNodes).filter((node) => node.nodeType !== Node.COMMENT_NODE);
 
   let textBuf = '';
   const flushText = () => {
@@ -164,10 +154,7 @@ function serializeChildNodes(parent: ParentNode, indent: number): string[] {
   return lines;
 }
 
-export function assertShadowDomEqual(
-  element: Element,
-  expectedHtml: string
-): void {
+export function assertShadowDomEqual(element: Element, expectedHtml: string): void {
   assert.isNotNull(element.shadowRoot, 'Expected element to have a shadowRoot');
   const template = document.createElement('template');
   template.innerHTML = expectedHtml;

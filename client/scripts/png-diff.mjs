@@ -1,4 +1,4 @@
-import { deflateSync, inflateSync } from 'node:zlib';
+import {deflateSync, inflateSync} from 'node:zlib';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -38,7 +38,11 @@ function paethPredictor(a, b, c) {
  * @returns {{ width: number, height: number, data: Uint8Array }}
  */
 export function decodePng(buffer) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 33 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+  if (
+    !Buffer.isBuffer(buffer) ||
+    buffer.length < 33 ||
+    !buffer.subarray(0, 8).equals(PNG_SIGNATURE)
+  ) {
     throw new Error('Invalid PNG header');
   }
 
@@ -130,7 +134,7 @@ export function decodePng(buffer) {
   }
 
   if (bytesPerPixel === 4) {
-    return { width, height, data: reconstructed };
+    return {width, height, data: reconstructed};
   }
 
   const rgba = new Uint8Array(width * height * 4);
@@ -140,7 +144,7 @@ export function decodePng(buffer) {
     rgba[j + 2] = reconstructed[i + 2];
     rgba[j + 3] = 255;
   }
-  return { width, height, data: rgba };
+  return {width, height, data: rgba};
 }
 
 function makeChunk(type, data) {
@@ -177,7 +181,7 @@ export function encodeRgbaPng(width, height, rgba) {
     raw[dst] = 0; // filter None
     raw.set(rgba.subarray(y * stride, (y + 1) * stride), dst + 1);
   }
-  const compressed = deflateSync(raw, { level: 6 });
+  const compressed = deflateSync(raw, {level: 6});
 
   return Buffer.concat([
     PNG_SIGNATURE,
@@ -196,7 +200,7 @@ export function encodeRgbaPng(width, height, rgba) {
 export function comparePngBuffers(
   expectedBuffer,
   actualBuffer,
-  { channelTolerance = 4, maxDiffRatio = 0.0001 } = {}
+  {channelTolerance = 4, maxDiffRatio = 0.0001} = {}
 ) {
   const expected = decodePng(expectedBuffer);
   const actual = decodePng(actualBuffer);
@@ -217,7 +221,7 @@ export function comparePngBuffers(
     };
   }
 
-  const { width, height } = expected;
+  const {width, height} = expected;
   const totalPixels = width * height;
   const expData = expected.data;
   const actData = actual.data;

@@ -8,10 +8,7 @@ import {
   type SummarySortCriterion,
 } from './summary-sort';
 
-function makeEntry(
-  name: string,
-  overrides: Partial<GqlStatement> = {}
-): StatementEntry {
+function makeEntry(name: string, overrides: Partial<GqlStatement> = {}): StatementEntry {
   const stmt: GqlStatement = {
     name,
     month: 'Oct2026',
@@ -128,24 +125,33 @@ describe('summary-sort', () => {
       ]);
     });
 
-    const cases: Array<{column: SummarySortColumn; direction: 'asc' | 'desc'; expected: string[]}> = [
-      {column: 'account', direction: 'asc', expected: ['Brokerage', 'checking', 'Savings']},
-      {column: 'account', direction: 'desc', expected: ['Savings', 'checking', 'Brokerage']},
-      {column: 'startDate', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'startBalance', direction: 'desc', expected: ['Brokerage', 'Savings', 'checking']},
-      {column: 'endDate', direction: 'asc', expected: ['Brokerage', 'Savings', 'checking']},
-      {column: 'endBalance', direction: 'desc', expected: ['Brokerage', 'Savings', 'checking']},
-      {column: 'change', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'percentChange', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'annualizedPercentChange', direction: 'asc', expected: ['Brokerage', 'Savings', 'checking']},
-      {column: 'inFlows', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'outFlows', direction: 'asc', expected: ['checking', 'Brokerage', 'Savings']},
-      {column: 'addSub', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'income', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'expenses', direction: 'asc', expected: ['checking', 'Brokerage', 'Savings']},
-      {column: 'transfers', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-      {column: 'unaccounted', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
-    ];
+    const cases: Array<{column: SummarySortColumn; direction: 'asc' | 'desc'; expected: string[]}> =
+      [
+        {column: 'account', direction: 'asc', expected: ['Brokerage', 'checking', 'Savings']},
+        {column: 'account', direction: 'desc', expected: ['Savings', 'checking', 'Brokerage']},
+        {column: 'startDate', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+        {column: 'startBalance', direction: 'desc', expected: ['Brokerage', 'Savings', 'checking']},
+        {column: 'endDate', direction: 'asc', expected: ['Brokerage', 'Savings', 'checking']},
+        {column: 'endBalance', direction: 'desc', expected: ['Brokerage', 'Savings', 'checking']},
+        {column: 'change', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+        {
+          column: 'percentChange',
+          direction: 'desc',
+          expected: ['checking', 'Savings', 'Brokerage'],
+        },
+        {
+          column: 'annualizedPercentChange',
+          direction: 'asc',
+          expected: ['Brokerage', 'Savings', 'checking'],
+        },
+        {column: 'inFlows', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+        {column: 'outFlows', direction: 'asc', expected: ['checking', 'Brokerage', 'Savings']},
+        {column: 'addSub', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+        {column: 'income', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+        {column: 'expenses', direction: 'asc', expected: ['checking', 'Brokerage', 'Savings']},
+        {column: 'transfers', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+        {column: 'unaccounted', direction: 'desc', expected: ['checking', 'Savings', 'Brokerage']},
+      ];
 
     for (const {column, direction, expected} of cases) {
       it(`sorts by ${column} (${direction})`, () => {
@@ -156,9 +162,18 @@ describe('summary-sort', () => {
 
     it('uses secondary sort criterion to break ties', () => {
       const tied = [
-        makeEntry('alex/internal/zeta', {unaccounted: 0, endBalance: {amount: 1000, date: '2026-10-01', desc: '', type: 'CONFIRMED'}}),
-        makeEntry('alex/internal/alpha', {unaccounted: 0, endBalance: {amount: 5000, date: '2026-10-01', desc: '', type: 'CONFIRMED'}}),
-        makeEntry('alex/internal/beta', {unaccounted: 0, endBalance: {amount: 3000, date: '2026-10-01', desc: '', type: 'CONFIRMED'}}),
+        makeEntry('alex/internal/zeta', {
+          unaccounted: 0,
+          endBalance: {amount: 1000, date: '2026-10-01', desc: '', type: 'CONFIRMED'},
+        }),
+        makeEntry('alex/internal/alpha', {
+          unaccounted: 0,
+          endBalance: {amount: 5000, date: '2026-10-01', desc: '', type: 'CONFIRMED'},
+        }),
+        makeEntry('alex/internal/beta', {
+          unaccounted: 0,
+          endBalance: {amount: 3000, date: '2026-10-01', desc: '', type: 'CONFIRMED'},
+        }),
       ];
       const byUnaccountedThenEndBal = sortSummaryEntries(tied, [
         {column: 'unaccounted', direction: 'desc'},

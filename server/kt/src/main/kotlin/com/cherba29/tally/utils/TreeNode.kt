@@ -213,14 +213,13 @@ sealed class TreeNode<P> : TreeNodeInterface<P, TreeNode<P>>, Comparable<TreeNod
 
     companion object {
       // Recursively build immutable tree nodes from prefix tree.
-      context(parentList: ParentList<P>)
-      private fun <P> addChildren(prefixTree: PrefixTree<P>) {
+      private fun <P> ParentList<P>.addChildren(prefixTree: PrefixTree<P>) {
         for ((childName, childTree) in prefixTree.sortedEntries) {
           val childData = childTree.data ?: throw IllegalArgumentException("Data is not set for '$childName'")
           if (childTree.isEmpty()) {
-            parentList.leaf(childName, childData)
+            leaf(childName, childData)
           } else {
-            parentList.branch(childName, childData) { addChildren(childTree) }
+            branch(childName, childData) { addChildren(childTree) }
           }
         }
       }

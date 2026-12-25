@@ -13,11 +13,7 @@ import {
 } from '../summary-sort';
 
 import './period-buttons';
-import {
-  balanceProjectedClass,
-  renderSortableHeader,
-  renderTooltipHeader,
-} from './tooltip-helpers';
+import {balanceProjectedClass, renderSortableHeader, renderTooltipHeader} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
 
 export interface MonthRangeChange {
@@ -108,11 +104,15 @@ export class BalanceSummaryTooltip extends LitElement {
 
   override render() {
     const sortedEntries = this.sortedEntries;
-    const rangePill = html`<span class="meta-pill">${this.startMonth
-      ? html`${this.startMonth} &ndash; ${this.endMonth}`
-      : this.endMonth
-        ? html`All &ndash; ${this.endMonth}`
-        : html`&ndash;`}</span>`;
+    const rangePill = html`<span class="meta-pill"
+      >${
+        this.startMonth
+          ? html`${this.startMonth} &ndash; ${this.endMonth}`
+          : this.endMonth
+            ? html`All &ndash; ${this.endMonth}`
+            : html`&ndash;`
+      }</span
+    >`;
     return html`
       ${renderTooltipHeader(
         this.accountName,
@@ -121,7 +121,10 @@ export class BalanceSummaryTooltip extends LitElement {
         rangePill
       )}
       <div class="controls-bar">
-        <period-buttons .currentMonth=${this.endMonth} @button-click=${this.switchView}></period-buttons>
+        <period-buttons
+          .currentMonth=${this.endMonth}
+          @button-click=${this.switchView}
+        ></period-buttons>
       </div>
       <table>
         <thead>

@@ -16,9 +16,11 @@ class TestPopupHost extends LitElement {
   override render() {
     if (!this.showContainer) return html``;
     return html`<div class="tip" style="position:fixed;width:120px;height:60px;">
-      ${this.childTag === 'lazy'
-        ? html`<test-lazy-popup-child></test-lazy-popup-child>`
-        : html`<div class="child">content</div>`}
+      ${
+        this.childTag === 'lazy'
+          ? html`<test-lazy-popup-child></test-lazy-popup-child>`
+          : html`<div class="child">content</div>`
+      }
     </div>`;
   }
 }

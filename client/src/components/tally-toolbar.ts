@@ -50,30 +50,64 @@ export function renderToolbar(props: ToolbarRenderProps): TemplateResult {
     <header class="toolbar">
       <span class="control-group" data-group="end">
         <span class="group-label">End:</span>
-        <button title="Move end month forward 1 year" @click="${() => props.onUpdateRange(0, 12)}">+1y</button>
-        <button title="Move end month forward 1 month" @click="${() => props.onUpdateRange(0, 1)}">+1m</button>
+        <button title="Move end month forward 1 year" @click="${() => props.onUpdateRange(0, 12)}">
+          +1y
+        </button>
+        <button title="Move end month forward 1 month" @click="${() => props.onUpdateRange(0, 1)}">
+          +1m
+        </button>
         <span class="month-label">${props.endMonth}</span>
-        <button title="Move end month back 1 month" @click="${() => props.onUpdateRange(0, -1)}">-1m</button>
-        <button title="Move end month back 1 year" @click="${() => props.onUpdateRange(0, -12)}">-1y</button>
+        <button title="Move end month back 1 month" @click="${() => props.onUpdateRange(0, -1)}">
+          -1m
+        </button>
+        <button title="Move end month back 1 year" @click="${() => props.onUpdateRange(0, -12)}">
+          -1y
+        </button>
       </span>
       <span class="control-group" data-group="start">
         <span class="group-label">Start:</span>
-        <button title="Move start month forward 1 year" @click="${() => props.onUpdateRange(12, 0)}">+1y</button>
-        <button title="Move start month forward 1 month" @click="${() => props.onUpdateRange(1, 0)}">+1m</button>
+        <button
+          title="Move start month forward 1 year"
+          @click="${() => props.onUpdateRange(12, 0)}"
+        >
+          +1y
+        </button>
+        <button
+          title="Move start month forward 1 month"
+          @click="${() => props.onUpdateRange(1, 0)}"
+        >
+          +1m
+        </button>
         <span class="month-label">${props.startMonth}</span>
-        <button title="Move start month back 1 month" @click="${() => props.onUpdateRange(-1, 0)}">-1m</button>
-        <button title="Move start month back 1 year" @click="${() => props.onUpdateRange(-12, 0)}">-1y</button>
+        <button title="Move start month back 1 month" @click="${() => props.onUpdateRange(-1, 0)}">
+          -1m
+        </button>
+        <button title="Move start month back 1 year" @click="${() => props.onUpdateRange(-12, 0)}">
+          -1y
+        </button>
       </span>
       <span class="control-group" data-group="shift">
         <span class="group-label">Shift:</span>
-        <button title="Shift window forward 1 year" @click="${() => props.onUpdateRange(12, 12)}">+1y</button>
-        <button title="Shift window forward 1 month" @click="${() => props.onUpdateRange(1, 1)}">+1m</button>
-        <button title="Shift window back 1 month" @click="${() => props.onUpdateRange(-1, -1)}">-1m</button>
-        <button title="Shift window back 1 year" @click="${() => props.onUpdateRange(-12, -12)}">-1y</button>
+        <button title="Shift window forward 1 year" @click="${() => props.onUpdateRange(12, 12)}">
+          +1y
+        </button>
+        <button title="Shift window forward 1 month" @click="${() => props.onUpdateRange(1, 1)}">
+          +1m
+        </button>
+        <button title="Shift window back 1 month" @click="${() => props.onUpdateRange(-1, -1)}">
+          -1m
+        </button>
+        <button title="Shift window back 1 year" @click="${() => props.onUpdateRange(-12, -12)}">
+          -1y
+        </button>
       </span>
       <span class="control-group" data-group="actions">
-        <button title="Reset range to default window around today" @click="${props.onResetRange}">Today</button>
-        <button title="Reload table data from server" @click="${props.onReloadTable}">Reload Table</button>
+        <button title="Reset range to default window around today" @click="${props.onResetRange}">
+          Today
+        </button>
+        <button title="Reload table data from server" @click="${props.onReloadTable}">
+          Reload Table
+        </button>
       </span>
       <span
         class="live-status ${props.connectionState}"
@@ -99,14 +133,15 @@ export function renderOwnerTabs(
   }
   return html`<nav class="owner-tabs" role="tablist">
     ${owners.map(
-      (owner) => html`<button
-        role="tab"
-        class="owner-tab ${currentOwner === owner ? 'active' : ''}"
-        aria-selected="${currentOwner === owner ? 'true' : 'false'}"
-        @click=${() => onSelectOwner(owner)}
-      >
-        ${owner}
-      </button>`
+      (owner) =>
+        html`<button
+          role="tab"
+          class="owner-tab ${currentOwner === owner ? 'active' : ''}"
+          aria-selected="${currentOwner === owner ? 'true' : 'false'}"
+          @click=${() => onSelectOwner(owner)}
+        >
+          ${owner}
+        </button>`
     )}
   </nav>`;
 }

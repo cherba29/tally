@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparePngBuffers, decodePng, encodeRgbaPng } from './png-diff.mjs';
+import {comparePngBuffers, decodePng, encodeRgbaPng} from './png-diff.mjs';
 
 function solidRgba(width, height, [r, g, b, a]) {
   const data = new Uint8Array(width * height * 4);
@@ -66,7 +66,7 @@ test('comparePngBuffers tolerates tiny channel delta within channelTolerance', (
   const result = comparePngBuffers(
     encodeRgbaPng(10, 10, expectedData),
     encodeRgbaPng(10, 10, actualData),
-    { channelTolerance: 4, maxDiffRatio: 0 }
+    {channelTolerance: 4, maxDiffRatio: 0}
   );
   assert.equal(result.match, true);
   assert.equal(result.diffPixels, 0);

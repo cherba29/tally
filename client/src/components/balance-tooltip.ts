@@ -249,11 +249,7 @@ export class BalanceTooltip extends LitElement {
     this.sortOrder = updateSortOrder(this.sortOrder, column);
   }
 
-  private renderSortableHeader(
-    column: SortColumn,
-    label: string,
-    align?: 'left' | 'right'
-  ) {
+  private renderSortableHeader(column: SortColumn, label: string, align?: 'left' | 'right') {
     return renderSortableHeader({
       column,
       label,
@@ -299,7 +295,9 @@ export class BalanceTooltip extends LitElement {
       title="${title}"
       aria-label="${title}"
       @click=${(e: MouseEvent) => this.onRecurringClick(e, t)}
-    >&#x21BB;${t.recurringCount ? ` ${t.recurringCount}` : ''}</button>`;
+    >
+      &#x21BB;${t.recurringCount ? ` ${t.recurringCount}` : ''}
+    </button>`;
   }
 
   copyToClipBoard(amount: number | null | undefined) {
@@ -370,18 +368,20 @@ export class BalanceTooltip extends LitElement {
             <b>${currency(this.stmt?.addSub)}</b>
             <span class="op">=</span>
           </span>
-          ${hasUnaccounted
-            ? html`<span
-                class="unaccounted-pill nonzero"
-                role="alert"
-                title="Balance change differs from total transactions — click to copy unaccounted amount"
-                @click="${() => this.copyToClipBoard(this.stmt?.unaccounted)}"
-              >
-                &#x26A0; Unaccounted: ${currency(this.stmt?.unaccounted)}
-              </span>`
-            : html`<span class="unaccounted-pill balanced">
-                &#x2713; Unaccounted: ${currency(this.stmt?.unaccounted)}
-              </span>`}
+          ${
+            hasUnaccounted
+              ? html`<span
+                  class="unaccounted-pill nonzero"
+                  role="alert"
+                  title="Balance change differs from total transactions — click to copy unaccounted amount"
+                  @click="${() => this.copyToClipBoard(this.stmt?.unaccounted)}"
+                >
+                  &#x26A0; Unaccounted: ${currency(this.stmt?.unaccounted)}
+                </span>`
+              : html`<span class="unaccounted-pill balanced">
+                  &#x2713; Unaccounted: ${currency(this.stmt?.unaccounted)}
+                </span>`
+          }
         </div>
       </div>
       <table>
@@ -413,10 +413,15 @@ export class BalanceTooltip extends LitElement {
                 <td align="middle" class="nowrap" style=${styleMap(transactionColorStyle(t))}>
                   ${transactionCode(t)}
                 </td>
-                <td class=${classMap({...balanceProjectedClass(t?.balance), nowrap: true})} style="min-width:45px">
+                <td
+                  class=${classMap({...balanceProjectedClass(t?.balance), nowrap: true})}
+                  style="min-width:45px"
+                >
                   ${currency(t?.balance?.amount)}
                 </td>
-                <td align="middle" class="nowrap" style="min-width:60px">${dateFormat(t?.balance?.date)}</td>
+                <td align="middle" class="nowrap" style="min-width:60px">
+                  ${dateFormat(t?.balance?.date)}
+                </td>
                 <td
                   class="copyable"
                   align="right"
@@ -435,7 +440,7 @@ export class BalanceTooltip extends LitElement {
           </tr>
         </tbody>
       </table>
-   `;
+    `;
   }
 }
 

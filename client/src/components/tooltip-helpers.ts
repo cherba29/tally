@@ -5,10 +5,7 @@ import {isProjected} from '../format';
 import {type GqlBalance} from '../gql_types';
 import {type MultiSortCriterion} from '../sort-utils';
 
-export function copyAmountToClipboard(
-  host: EventTarget,
-  amount: number | null | undefined
-): void {
+export function copyAmountToClipboard(host: EventTarget, amount: number | null | undefined): void {
   if (amount == null) {
     return;
   }
@@ -110,10 +107,14 @@ export function renderSortableHeader<C extends string>(
     title="${title}"
     @click=${() => opts.onClick(opts.column)}
   >
-    ${opts.label}${criterion && priorityIdx === 0
-      ? html`<span class="sort-indicator primary">${arrow}</span>`
-      : criterion && priorityIdx === 1
-        ? html`<span class="sort-indicator secondary">${arrow}<span class="sort-priority">2</span></span>`
-        : nothing}
+    ${opts.label}${
+      criterion && priorityIdx === 0
+        ? html`<span class="sort-indicator primary">${arrow}</span>`
+        : criterion && priorityIdx === 1
+          ? html`<span class="sort-indicator secondary"
+              >${arrow}<span class="sort-priority">2</span></span
+            >`
+          : nothing
+    }
   </th>`;
 }
