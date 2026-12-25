@@ -17,13 +17,8 @@ class RecurringService(val loader: BudgetProvider) : Query {
   ): GqlRecurringGroup {
     logger.info { "recurringTransactions groupId=$groupId, accountPath=$accountPath" }
     val (result, timeTaken) = measureTimedValue {
-      try {
-        val budget = loader.budget()
-        budget.awaitRecurringGroup(groupId).toGql(accountPath)
-      } catch (e: Exception) {
-        logger.error(e) { "Error while processing recurringTransactions query groupId=$groupId" }
-        throw e
-      }
+      val budget = loader.budget()
+      budget.awaitRecurringGroup(groupId).toGql(accountPath)
     }
     logger.info { "recurringTransactions in ${timeTaken.inWholeMilliseconds}ms" }
     return result

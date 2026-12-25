@@ -4,6 +4,7 @@ import com.cherba29.tally.core.Balance
 import com.cherba29.tally.core.Month
 import com.cherba29.tally.data.Loader
 import com.cherba29.tally.utils.TreeNode
+import com.cherba29.tally.utils.asAmount
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.CliktError
 import com.github.ajalt.clikt.core.Context
@@ -101,7 +102,5 @@ class Report : CliktCommand() {
       "Transfers",
       "Unaccounted"
     )
-
-    private fun Long.asAmount(): String = "%.2f".format(this / 100.0)
   }
 }

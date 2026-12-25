@@ -9,6 +9,7 @@ import graphql.execution.instrumentation.SimplePerformantInstrumentation
 import graphql.execution.instrumentation.parameters.InstrumentationExecutionParameters
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
@@ -49,7 +50,7 @@ class QueryLoggingInstrumentation : SimplePerformantInstrumentation() {
         t: Throwable?
       ) {
         val durationMs = (System.nanoTime() - startNano) / 1_000_000.0
-        val formattedDuration = String.format("%.2f", durationMs)
+        val formattedDuration = String.format(Locale.US, "%.2f", durationMs)
         withMdcLogContext(gqlCtx) {
           if (t != null) {
             logger.error(t) { "<-- GraphQL execution failed in ${formattedDuration}ms: ${t.message}" }

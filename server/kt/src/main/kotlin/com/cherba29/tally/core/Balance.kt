@@ -1,6 +1,7 @@
 package com.cherba29.tally.core
 
 import kotlinx.datetime.LocalDate
+import java.util.Locale
 
 /**
  * Represents confirmed or projected balance at a specific date.
@@ -57,7 +58,7 @@ data class Balance(
   }
 
   override fun toString(): String =
-    "Balance { amount: ${String.format("%.2f", amount / 100.0)}, date: $date, type: ${type.id} }"
+    "Balance { amount: ${String.format(Locale.US, "%.2f", amount / 100.0)}, date: $date, type: ${type.id} }"
 
   companion object {
     // Helper constructor.

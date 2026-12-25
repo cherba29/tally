@@ -29,17 +29,9 @@ class SummaryService(val loader: BudgetProvider) : Query {
   ): GqlSummaryData {
     logger.info { "summary accountPath=$accountPath, startMonth=$startMonth, endMonth=$endMonth" }
     val (result, timeTaken) = measureTimedValue {
-      try {
-        val budget = loader.budget()
-        val (summaryNode, summaryStatement) = budget.summary(accountPath, startMonth, endMonth)
-        summaryStatement.toGqlSummaryData(summaryNode.name, budget::isClosed)
-      } catch (e: Exception) {
-        logger.error(e) {
-          "Error while processing summary query accountType=$accountPath " +
-            "startMonth=$startMonth, endMonth=$endMonth"
-        }
-        throw e
-      }
+      val budget = loader.budget()
+      val (summaryNode, summaryStatement) = budget.summary(accountPath, startMonth, endMonth)
+      summaryStatement.toGqlSummaryData(summaryNode.name, budget::isClosed)
     }
     logger.info { "Summary in ${timeTaken.inWholeMilliseconds}ms" }
     return result
@@ -53,16 +45,8 @@ class SummaryService(val loader: BudgetProvider) : Query {
   ): GqlTransfersSummary {
     logger.info { "transfersSummary accountPath=$accountPath, startMonth=$startMonth, endMonth=$endMonth" }
     val (result, timeTaken) = measureTimedValue {
-      try {
-        val budget = loader.budget()
-        budget.transfersSummary(accountPath, startMonth, endMonth).toGql()
-      } catch (e: Exception) {
-        logger.error(e) {
-          "Error while processing transfersSummary query accountType=$accountPath " +
-            "startMonth=$startMonth, endMonth=$endMonth"
-        }
-        throw e
-      }
+      val budget = loader.budget()
+      budget.transfersSummary(accountPath, startMonth, endMonth).toGql()
     }
     logger.info { "Computed transfer summary in ${timeTaken.inWholeMilliseconds}ms" }
     return result

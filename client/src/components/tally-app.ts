@@ -217,6 +217,8 @@ export class TallyApp extends LitElement {
   `;
 
   backendClient = new BackendClient();
+  private tableRequestId = 0;
+  private tableAbortController?: AbortController;
   private activePopup: ActivePopupRequest | undefined = undefined;
   private popupRequestId = 0;
   private lastCellClickEvent?: MouseEvent;
@@ -299,6 +301,8 @@ export class TallyApp extends LitElement {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.tableAbortController?.abort();
+    this.tableAbortController = undefined;
     window.removeEventListener('keydown', this.handleKeyDown);
     document.removeEventListener('click', this.handleDocumentClick);
     if (this.toastTimeout) {
@@ -342,8 +346,8 @@ export class TallyApp extends LitElement {
     return {left: x, right: x, top: y, bottom: y};
   }
 
-  private onCopied(e: CustomEvent<{text: string}>) {
-    this.toastMessage = `Copied ${e.detail.text} to clipboard`;
+  private showToast(message: string) {
+    this.toastMessage = message;
     if (this.toastTimeout) {
       clearTimeout(this.toastTimeout);
     }
@@ -351,6 +355,10 @@ export class TallyApp extends LitElement {
       this.toastMessage = '';
       this.toastTimeout = undefined;
     }, 2000);
+  }
+
+  private onCopied(e: CustomEvent<{text: string}>) {
+    this.showToast(`Copied ${e.detail.text} to clipboard`);
   }
 
   override render() {
@@ -546,6 +554,9 @@ export class TallyApp extends LitElement {
         if (result.error || !group) {
           this.activeSecondaryPopup = undefined;
           this.secondaryPopupData = undefined;
+          if (result.error) {
+            this.showToast(`Failed to load recurring details: ${result.error.message}`);
+          }
         } else {
           this.secondaryPopupData = {
             group,
@@ -553,10 +564,12 @@ export class TallyApp extends LitElement {
           };
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (requestId !== this.secondaryPopupRequestId) return;
         this.activeSecondaryPopup = undefined;
         this.secondaryPopupData = undefined;
+        const msg = error instanceof Error ? error.message : String(error);
+        this.showToast(`Failed to load recurring details: ${msg}`);
       });
   }
 
@@ -644,7 +657,11 @@ export class TallyApp extends LitElement {
         if (requestId !== this.popupRequestId) return;
         const statement = result.data?.statement;
         if (result.error || !statement) {
+          this.activePopup = undefined;
           this.popupData = undefined;
+          if (result.error) {
+            this.showToast(`Failed to load statement: ${result.error.message}`);
+          }
         } else {
           const popupData: PopupMonthData = {
             kind: 'statement',
@@ -655,9 +672,12 @@ export class TallyApp extends LitElement {
           this.popupData = popupData;
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (requestId !== this.popupRequestId) return;
+        this.activePopup = undefined;
         this.popupData = undefined;
+        const msg = error instanceof Error ? error.message : String(error);
+        this.showToast(`Failed to load statement: ${msg}`);
       });
   }
 
@@ -673,7 +693,11 @@ export class TallyApp extends LitElement {
         if (requestId !== this.popupRequestId) return;
         const summary = result.data?.summary;
         if (result.error || !summary) {
+          this.activePopup = undefined;
           this.popupData = undefined;
+          if (result.error) {
+            this.showToast(`Failed to load summary: ${result.error.message}`);
+          }
         } else {
           const popupData: PopupMonthSummaryData = {
             kind: 'summary',
@@ -689,9 +713,12 @@ export class TallyApp extends LitElement {
           this.popupData = popupData;
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (requestId !== this.popupRequestId) return;
+        this.activePopup = undefined;
         this.popupData = undefined;
+        const msg = error instanceof Error ? error.message : String(error);
+        this.showToast(`Failed to load summary: ${msg}`);
       });
   }
 
@@ -708,7 +735,11 @@ export class TallyApp extends LitElement {
         if (requestId !== this.popupRequestId) return;
         const transfersSummary = result.data?.transfersSummary;
         if (result.error || !transfersSummary) {
+          this.activePopup = undefined;
           this.popupData = undefined;
+          if (result.error) {
+            this.showToast(`Failed to load transfers summary: ${result.error.message}`);
+          }
         } else {
           const popupData: PopupTransferSummaryData = {
             kind: 'transfers-summary',
@@ -719,9 +750,12 @@ export class TallyApp extends LitElement {
           this.popupData = popupData;
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (requestId !== this.popupRequestId) return;
+        this.activePopup = undefined;
         this.popupData = undefined;
+        const msg = error instanceof Error ? error.message : String(error);
+        this.showToast(`Failed to load transfers summary: ${msg}`);
       });
   }
 
@@ -772,9 +806,19 @@ export class TallyApp extends LitElement {
   }
 
   private reloadTable() {
+    const requestId = ++this.tableRequestId;
+    this.tableAbortController?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    this.tableAbortController = controller;
     this.backendClient
-      .loadTable(this.currentOwner ?? '', this.startMonth.toString(), this.endMonth.toString())
+      .loadTable(
+        this.currentOwner ?? '',
+        this.startMonth.toString(),
+        this.endMonth.toString(),
+        controller?.signal
+      )
       .then((result) => {
+        if (requestId !== this.tableRequestId) return;
         if (result.error) {
           this.errorMessage = result.error.message;
           this.popupData = undefined;
@@ -794,6 +838,8 @@ export class TallyApp extends LitElement {
         }
       })
       .catch((error: unknown) => {
+        if (requestId !== this.tableRequestId) return;
+        if (error instanceof DOMException && error.name === 'AbortError') return;
         this.errorMessage = error instanceof Error ? error.message : String(error);
         this.popupData = undefined;
         this.secondaryPopupData = undefined;

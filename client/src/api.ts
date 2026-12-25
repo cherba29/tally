@@ -44,7 +44,8 @@ export class BackendClient {
   private async executeQuery<T>(
     operationName: string,
     query: string,
-    variables: Record<string, unknown>
+    variables: Record<string, unknown>,
+    signal?: AbortSignal
   ): Promise<QueryResult<T>> {
     const response = await fetch(getGraphqlUrl(), {
       method: 'POST',
@@ -53,6 +54,7 @@ export class BackendClient {
         accept: 'application/json',
       },
       body: JSON.stringify({operationName, query, variables}),
+      signal,
     });
 
     if (!response.ok) {
@@ -87,7 +89,8 @@ export class BackendClient {
   loadTable(
     owner: string,
     startMonth: string,
-    endMonth: string
+    endMonth: string,
+    signal?: AbortSignal
   ): Promise<QueryResult<TableQueryData>> {
     return this.executeQuery<TableQueryData>(
       'table',
@@ -145,7 +148,8 @@ export class BackendClient {
         owner,
         startMonth,
         endMonth,
-      }
+      },
+      signal
     );
   }
 
@@ -410,7 +414,15 @@ export class BackendClient {
       return () => {};
     }
 
+    const INITIAL_RECONNECT_DELAY_MS = 3000;
+    const INITIAL_RESUBSCRIBE_DELAY_MS = 1000;
+    const MAX_BACKOFF_DELAY_MS = 30000;
+
     let isClosed = false;
+    let isSuspended = false;
+    let hasConnectedOnce = false;
+    let reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
+    let resubscribeDelayMs = INITIAL_RESUBSCRIBE_DELAY_MS;
     let ws: WebSocket | null = null;
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let resubscribeTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -429,6 +441,13 @@ export class BackendClient {
       if (resubscribeTimeout) {
         clearTimeout(resubscribeTimeout);
         resubscribeTimeout = null;
+      }
+    };
+
+    const clearReconnectTimeout = () => {
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+        reconnectTimeout = null;
       }
     };
 
@@ -458,12 +477,8 @@ export class BackendClient {
       }
     };
 
-    const closeConnection = () => {
-      isClosed = true;
-      if (reconnectTimeout) {
-        clearTimeout(reconnectTimeout);
-        reconnectTimeout = null;
-      }
+    const teardownSocket = () => {
+      clearReconnectTimeout();
       clearResubscribeTimeout();
       sendComplete();
       if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
@@ -472,15 +487,38 @@ export class BackendClient {
       setConnectionState('disconnected');
     };
 
+    const suspendConnection = () => {
+      isSuspended = true;
+      teardownSocket();
+    };
+
+    const closeConnection = () => {
+      isClosed = true;
+      isSuspended = false;
+      teardownSocket();
+    };
+
+    const scheduleReconnect = () => {
+      if (isClosed || isSuspended) return;
+      setConnectionState('reconnecting');
+      const delay = reconnectDelayMs;
+      reconnectDelayMs = Math.min(reconnectDelayMs * 2, MAX_BACKOFF_DELAY_MS);
+      clearReconnectTimeout();
+      reconnectTimeout = setTimeout(() => {
+        reconnectTimeout = null;
+        connect();
+      }, delay);
+    };
+
     const connect = () => {
-      if (isClosed) return;
+      if (isClosed || isSuspended) return;
       try {
         const url = getSubscriptionUrl();
         const socket = new WebSocket(url, 'graphql-transport-ws');
         ws = socket;
 
         socket.onopen = () => {
-          if (isClosed) {
+          if (isClosed || isSuspended) {
             socket.close();
             return;
           }
@@ -491,9 +529,21 @@ export class BackendClient {
           try {
             const data = JSON.parse(event.data);
             if (data.type === 'connection_ack') {
+              const isReconnect = hasConnectedOnce;
+              hasConnectedOnce = true;
+              reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
+              resubscribeDelayMs = INITIAL_RESUBSCRIBE_DELAY_MS;
               sendSubscribe(socket);
               setConnectionState('connected');
+              if (isReconnect) {
+                onReload();
+              }
+            } else if (data.type === 'ping') {
+              if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({type: 'pong'}));
+              }
             } else if (data.type === 'next') {
+              resubscribeDelayMs = INITIAL_RESUBSCRIBE_DELAY_MS;
               onReload();
             } else if (data.type === 'complete') {
               if (data.id === activeSubId) {
@@ -505,14 +555,16 @@ export class BackendClient {
                 activeSubId = null;
               }
               onReload();
-              if (!isClosed && ws === socket && socket.readyState === WebSocket.OPEN) {
+              if (!isClosed && !isSuspended && ws === socket && socket.readyState === WebSocket.OPEN) {
                 clearResubscribeTimeout();
+                const delay = resubscribeDelayMs;
+                resubscribeDelayMs = Math.min(resubscribeDelayMs * 2, MAX_BACKOFF_DELAY_MS);
                 resubscribeTimeout = setTimeout(() => {
                   resubscribeTimeout = null;
-                  if (!isClosed && ws === socket && socket.readyState === WebSocket.OPEN) {
+                  if (!isClosed && !isSuspended && ws === socket && socket.readyState === WebSocket.OPEN) {
                     sendSubscribe(socket);
                   }
-                }, 1000);
+                }, delay);
               }
             }
           } catch (e) {
@@ -524,10 +576,7 @@ export class BackendClient {
           if (ws === socket) {
             activeSubId = null;
             clearResubscribeTimeout();
-            if (!isClosed) {
-              setConnectionState('reconnecting');
-              reconnectTimeout = setTimeout(connect, 3000);
-            }
+            scheduleReconnect();
           }
         };
 
@@ -535,16 +584,22 @@ export class BackendClient {
           // Handled via onclose
         };
       } catch {
-        if (!isClosed) {
-          setConnectionState('reconnecting');
-          reconnectTimeout = setTimeout(connect, 3000);
-        }
+        scheduleReconnect();
+      }
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && isSuspended && !isClosed) {
+        isSuspended = false;
+        reconnectDelayMs = INITIAL_RECONNECT_DELAY_MS;
+        connect();
       }
     };
 
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', closeConnection);
-      window.addEventListener('pagehide', closeConnection);
+      window.addEventListener('pagehide', suspendConnection);
+      window.addEventListener('pageshow', handlePageShow);
     }
 
     connect();
@@ -552,7 +607,8 @@ export class BackendClient {
     return () => {
       if (typeof window !== 'undefined') {
         window.removeEventListener('beforeunload', closeConnection);
-        window.removeEventListener('pagehide', closeConnection);
+        window.removeEventListener('pagehide', suspendConnection);
+        window.removeEventListener('pageshow', handlePageShow);
       }
       closeConnection();
     };

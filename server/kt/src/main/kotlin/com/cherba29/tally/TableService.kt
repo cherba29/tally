@@ -23,14 +23,7 @@ class TableService(val loader: BudgetProvider) : Query {
   ): GqlTable {
     logger.info { "table owner=$owner startMonth=$startMonth endMonth=$endMonth" }
     val (result, timeTaken) = measureTimedValue {
-      try {
-        loader.budget().table(owner, startMonth, endMonth).toGql()
-      } catch (e: Exception) {
-        logger.error(e) {
-          "Error while processing table query owner=$owner, startMonth=$startMonth, endMonth=$endMonth"
-        }
-        throw e
-      }
+      loader.budget().table(owner, startMonth, endMonth).toGql()
     }
     logger.info { "Computed table in ${timeTaken.inWholeMilliseconds}ms" }
     return result

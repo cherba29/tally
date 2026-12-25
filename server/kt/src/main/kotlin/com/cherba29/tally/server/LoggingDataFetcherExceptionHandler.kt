@@ -1,5 +1,6 @@
 package com.cherba29.tally.server
 
+import com.cherba29.tally.NotFoundException
 import com.cherba29.tally.data.BudgetLoadingException
 import com.cherba29.tally.utils.LogContext
 import com.cherba29.tally.utils.withMdcLogContext
@@ -44,6 +45,24 @@ class LoggingDataFetcherExceptionHandler : DataFetcherExceptionHandler {
 
     val error: GraphQLError = when (exception) {
       is BudgetLoadingException -> toGraphQLError(exception, sourceLocation, path)
+      is NotFoundException ->
+        GraphqlErrorBuilder
+          .newError()
+          .message(exception.message ?: "Resource not found")
+          .location(sourceLocation)
+          .path(path)
+          .errorType(ErrorType.DataFetchingException)
+          .extensions(mapOf("code" to "NOT_FOUND"))
+          .build()
+      is IllegalArgumentException ->
+        GraphqlErrorBuilder
+          .newError()
+          .message(exception.message ?: "Invalid argument")
+          .location(sourceLocation)
+          .path(path)
+          .errorType(ErrorType.ValidationError)
+          .extensions(mapOf("code" to "BAD_USER_INPUT"))
+          .build()
       is GraphQLError ->
         GraphqlErrorBuilder
           .newError()
@@ -73,6 +92,7 @@ class LoggingDataFetcherExceptionHandler : DataFetcherExceptionHandler {
       .errorType(ErrorType.DataFetchingException)
       .extensions(
         buildMap {
+          put("code", "BUDGET_LOADING_ERROR")
           exception.fileName?.let { put("file", it) }
           exception.lineNumber?.let { put("line", it) }
           exception.fieldPath?.let { put("fieldPath", it) }

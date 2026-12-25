@@ -485,4 +485,88 @@ describe('BackendClient.subscribeToUpdates', () => {
       globalThis.clearTimeout = origClearTimeout;
     }
   });
+
+  it('responds to ping with pong, reloads on reconnect, backs off exponentially, and recovers from bfcache', () => {
+    const timers = new Map<number, {cb: () => void; delay: number}>();
+    let nextId = 1;
+    const origSetTimeout = globalThis.setTimeout;
+    const origClearTimeout = globalThis.clearTimeout;
+    globalThis.setTimeout = ((cb: () => void, delay = 0) => {
+      const id = nextId++;
+      timers.set(id, {cb, delay});
+      return id as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout;
+    globalThis.clearTimeout = ((id: ReturnType<typeof setTimeout>) => {
+      timers.delete(id as unknown as number);
+    }) as typeof clearTimeout;
+
+    const fireOnlyTimer = () => {
+      expect(timers.size).to.equal(1);
+      const [id, entry] = Array.from(timers.entries())[0]!;
+      timers.delete(id);
+      entry.cb();
+      return entry.delay;
+    };
+
+    try {
+      const client = new BackendClient();
+      let reloads = 0;
+      const unsubscribe = client.subscribeToUpdates(() => {
+        reloads++;
+      });
+
+      const ws1 = MockWebSocket.instances[0]!;
+      ws1.emitOpen();
+      ws1.emitMessage({type: 'connection_ack'});
+      expect(reloads).to.equal(0);
+
+      // Server ping -> client replies with pong
+      ws1.emitMessage({type: 'ping'});
+      expect(ws1.sent.map((m) => JSON.parse(m)).pop()).to.deep.equal({type: 'pong'});
+
+      // Consecutive subscription errors back off: 1000ms -> 2000ms
+      ws1.emitMessage({id: '1', type: 'error', payload: [{message: 'err1'}]});
+      expect(fireOnlyTimer()).to.equal(1000);
+      ws1.emitMessage({id: '2', type: 'error', payload: [{message: 'err2'}]});
+      expect(fireOnlyTimer()).to.equal(2000);
+
+      // Successful 'next' resets resubscribe backoff back to 1000ms
+      ws1.emitMessage({id: '3', type: 'next', payload: {data: {tableUpdates: true}}});
+      ws1.emitMessage({id: '3', type: 'error', payload: [{message: 'err3'}]});
+      expect(fireOnlyTimer()).to.equal(1000);
+
+      // Consecutive unexpected closes back off: 3000ms -> 6000ms
+      ws1.readyState = MockWebSocket.CLOSED;
+      ws1.onclose?.(new CloseEvent('close'));
+      expect(fireOnlyTimer()).to.equal(3000);
+
+      const ws2 = MockWebSocket.instances[1]!;
+      ws2.readyState = MockWebSocket.CLOSED;
+      ws2.onclose?.(new CloseEvent('close'));
+      expect(fireOnlyTimer()).to.equal(6000);
+
+      // Reconnecting socket completes handshake -> triggers reload and resets reconnect backoff
+      const reloadsBeforeReconnect = reloads;
+      const ws3 = MockWebSocket.instances[2]!;
+      ws3.emitOpen();
+      ws3.emitMessage({type: 'connection_ack'});
+      expect(reloads).to.equal(reloadsBeforeReconnect + 1);
+
+      // bfcache: pagehide suspends without scheduling reconnect; persisted pageshow reconnects
+      window.dispatchEvent(new Event('pagehide'));
+      expect(timers.size).to.equal(0);
+      const pageShow = new PageTransitionEvent('pageshow', {persisted: true});
+      window.dispatchEvent(pageShow);
+      expect(MockWebSocket.instances).to.have.lengthOf(4);
+      const ws4 = MockWebSocket.instances[3]!;
+      ws4.emitOpen();
+      ws4.emitMessage({type: 'connection_ack'});
+      expect(reloads).to.equal(reloadsBeforeReconnect + 2);
+
+      unsubscribe();
+    } finally {
+      globalThis.setTimeout = origSetTimeout;
+      globalThis.clearTimeout = origClearTimeout;
+    }
+  });
 });

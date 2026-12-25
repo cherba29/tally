@@ -3,6 +3,7 @@ package com.cherba29.tally.cli.cmds
 import com.cherba29.tally.core.Month
 import com.cherba29.tally.data.Loader
 import com.cherba29.tally.data.summary
+import com.cherba29.tally.utils.asAmount
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.parameters.arguments.argument
@@ -43,9 +44,5 @@ class Summary : CliktCommand() {
     echo("unaccounted: ${summary.unaccounted?.asAmount()}")
     echo("startBalance: ${summary.startBalance}")
     echo("endBalance: ${summary.endBalance}")
-  }
-
-  companion object {
-    private fun Long.asAmount(): String = "%.2f".format(this / 100.0)
   }
 }

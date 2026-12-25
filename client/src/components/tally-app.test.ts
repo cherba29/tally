@@ -1248,4 +1248,97 @@ describe('TallyApp popup refresh on reload', () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector('recurring-tooltip')).to.equal(null);
   });
+
+  it('ignores stale out-of-order table responses and aborts superseded requests', async () => {
+    const resolvers: Array<{
+      resolve: (val: unknown) => void;
+      signal: AbortSignal | undefined;
+      owner: string;
+    }> = [];
+    el.backendClient.loadTable = (owner, _start, _end, signal) =>
+      new Promise<unknown>((resolve) => {
+        resolvers.push({resolve, signal, owner});
+      }) as ReturnType<BackendClient['loadTable']>;
+
+    const ownerButtons = Array.from(
+      el.shadowRoot!.querySelectorAll<HTMLButtonElement>('nav.owner-tabs button')
+    );
+    // Click owner2 (req 1), then immediately click owner1 (req 2) before req 1 resolves
+    ownerButtons[1]!.click();
+    ownerButtons[0]!.click();
+
+    expect(resolvers).to.have.lengthOf(2);
+    expect(resolvers[0]!.signal?.aborted).to.equal(true);
+    expect(resolvers[1]!.signal?.aborted).to.equal(false);
+
+    // Resolve newer request (owner1) first, then resolve older stale request (owner2)
+    resolvers[1]!.resolve({
+      data: {
+        table: {
+          owners: ['owner1', 'owner2'],
+          months: ['Jan2025'],
+          monthCompleteness: [1.0],
+          rows: [
+            {
+              id: 'owner1/fresh',
+              name: 'fresh',
+              depth: 1,
+              isSummary: false,
+              isClosed: false,
+              values: [],
+            },
+          ],
+        },
+      },
+    });
+    await flush(el);
+
+    resolvers[0]!.resolve({
+      data: {
+        table: {
+          owners: ['owner1', 'owner2'],
+          months: ['Jan2025'],
+          monthCompleteness: [1.0],
+          rows: [
+            {
+              id: 'owner2/stale',
+              name: 'stale',
+              depth: 1,
+              isSummary: false,
+              isClosed: false,
+              values: [],
+            },
+          ],
+        },
+      },
+    });
+    await flush(el);
+
+    const tableRows = getSummaryTable().rows;
+    expect(tableRows).to.have.lengthOf(1);
+    expect(tableRows[0]!.id).to.equal('owner1/fresh');
+  });
+
+  it('shows error toast when popup request fails', async () => {
+    el.backendClient.loadStatement = () =>
+      Promise.resolve({error: {message: 'statement boom'}}) as unknown as ReturnType<
+        BackendClient['loadStatement']
+      >;
+    getSummaryTable().dispatchEvent(
+      new CustomEvent<CellClickEventData>('cellclick', {
+        detail: {
+          mouseEvent: new MouseEvent('click'),
+          rowId: 'owner1/checking/acct1',
+          month: Month.fromString('Jan2025'),
+          isSummary: false,
+        },
+        bubbles: true,
+        composed: true,
+      })
+    );
+    await flush(el);
+    expect(el.shadowRoot!.querySelector('balance-tooltip')).to.equal(null);
+    const toast = el.shadowRoot!.querySelector('.toast');
+    expect(toast?.textContent).to.include('statement boom');
+  });
 });

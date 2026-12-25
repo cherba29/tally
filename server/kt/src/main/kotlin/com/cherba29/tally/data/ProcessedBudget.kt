@@ -6,6 +6,7 @@ import com.cherba29.tally.data.yaml.YamlData
 import com.cherba29.tally.data.yaml.YamlDataParser
 import com.cherba29.tally.recurring.RecurringTransactionIndex
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import java.nio.file.Path
@@ -132,7 +133,9 @@ class ProcessedBudget(
       parsedAccountData[key] = accountData
       dirtyFiles.add(key)
       fileErrors.remove(key)
-    } catch (e: Throwable) {
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
       parsedAccountData.remove(key)
       structureDirty = true
       val wrapped = e.toBudgetLoadingException(relativeFilePath)

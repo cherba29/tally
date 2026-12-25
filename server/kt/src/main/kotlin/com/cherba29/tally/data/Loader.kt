@@ -200,7 +200,7 @@ class Loader(
               addFile(watchResult.rootPath, watchResult.relativePath)
             } catch (e: CancellationException) {
               throw e
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
               logger.error { "Failed to reload ${watchResult.relativePath}. $e" }
               return LoadResult.Failure(e.toBudgetLoadingException(watchResult.relativePath))
             }
@@ -208,7 +208,9 @@ class Loader(
           val reprocessTime = processedBudget.timeSource.measureTime {
             try {
               processedBudget.reProcess()
-            } catch (e: Throwable) {
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
               logger.error(e) { "Failed to reprocess $watchResult." }
               return LoadResult.Failure(e.toBudgetLoadingException(watchResult.relativePath))
             }
@@ -226,7 +228,7 @@ class Loader(
             )
           } catch (e: CancellationException) {
             throw e
-          } catch (e: Throwable) {
+          } catch (e: Exception) {
             logger.error { "Failed to reload ${watchResult.relativePath}. $e" }
             return LoadResult.Failure(e.toBudgetLoadingException(watchResult.relativePath))
           }
@@ -241,7 +243,9 @@ class Loader(
                   ?: throw IllegalStateException("Removing null file from ${watchResult.rootPath}")
               )
               processedBudget.reProcess()
-            } catch (e: Throwable) {
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
               logger.error { "Failed to remove file ${watchResult.relativePath}. $e" }
               return LoadResult.Failure(e.toBudgetLoadingException(watchResult.relativePath))
             }
@@ -253,7 +257,9 @@ class Loader(
         WatchResult.Action.REMOVE_ALL -> {
           try {
             processedBudget.removeAll()
-          } catch (e: Throwable) {
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
             logger.error { "Failed to remove all for ${watchResult.rootPath}. $e" }
             return LoadResult.Failure(e.toBudgetLoadingException())
           }

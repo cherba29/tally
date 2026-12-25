@@ -1,9 +1,15 @@
 package com.cherba29.tally.utils
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.engine.coroutines.testScheduler
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
@@ -26,6 +32,32 @@ class LastSetFlowStateTest : DescribeSpec({
     it("single") {
       LastSetFlowState(flowOf(2), this).use { state ->
         state.last() shouldBe 2
+      }
+    }
+
+    it("throws NoSuchElementException when upstream completes without emitting") {
+      LastSetFlowState(emptyFlow<Int>(), this).use { state ->
+        shouldThrow<NoSuchElementException> {
+          state.last()
+        }
+      }
+      LastSetFlowState(flowOf<Int?>(null), this).use { state ->
+        shouldThrow<NoSuchElementException> {
+          state.last()
+        }
+      }
+    }
+
+    it("rethrows upstream failure when flow fails before emitting") {
+      val isolatedScope = CoroutineScope(
+        coroutineContext + SupervisorJob() + CoroutineExceptionHandler { _, _ -> }
+      )
+      val failingFlow = flow<Int> { throw IllegalStateException("upstream boom") }
+      LastSetFlowState(failingFlow, isolatedScope).use { state ->
+        val err = shouldThrow<IllegalStateException> {
+          state.last()
+        }
+        err.message shouldBe "upstream boom"
       }
     }
     it("has latest") {

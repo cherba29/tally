@@ -5,6 +5,7 @@ import com.cherba29.tally.core.Month
 import com.cherba29.tally.core.Transaction
 import com.cherba29.tally.data.Loader
 import com.cherba29.tally.statement.TransactionStatement
+import com.cherba29.tally.utils.asAmount
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -147,8 +148,6 @@ class Generate : CliktCommand() {
   }
 
   companion object {
-    private fun Long.asAmount(): String = "%.2f".format(this / 100.0)
-
     private fun printBalanceLine(
       month: Month,
       balance: Balance,

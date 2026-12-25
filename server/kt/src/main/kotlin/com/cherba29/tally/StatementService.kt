@@ -18,22 +18,17 @@ class StatementService(val loader: BudgetProvider) : Query {
   ): GqlStatement {
     logger.info { "statement account=$accountPath, month=$month" }
     val (result, timeTaken) = measureTimedValue {
-      try {
-        val budget = loader.budget()
-        val (accountNode, statement, isClosed) = budget.statement(accountPath, month)
-        val recurringIndex = budget.awaitRecurringIndex()
-        statement.toGql(accountNode.name, isClosed) { tx ->
-          recurringIndex.findGroup(
-            accountPath = accountNode.pathString,
-            targetAccountPath = tx.targetTreeNode.pathString,
-            month = month,
-            balance = tx.balance,
-            description = tx.description
-          )
-        }
-      } catch (e: Exception) {
-        logger.error(e) { "Error while processing statement query account=$accountPath month=$month" }
-        throw e
+      val budget = loader.budget()
+      val (accountNode, statement, isClosed) = budget.statement(accountPath, month)
+      val recurringIndex = budget.awaitRecurringIndex()
+      statement.toGql(accountNode.name, isClosed) { tx ->
+        recurringIndex.findGroup(
+          accountPath = accountNode.pathString,
+          targetAccountPath = tx.targetTreeNode.pathString,
+          month = month,
+          balance = tx.balance,
+          description = tx.description
+        )
       }
     }
     logger.info { "statement in ${timeTaken.inWholeMilliseconds}ms" }
