@@ -1,18 +1,19 @@
 package com.cherba29.tally
 
 import com.cherba29.tally.core.Month
-import com.cherba29.tally.data.Loader
+import com.cherba29.tally.data.BudgetProvider
 import com.cherba29.tally.data.builder.transfersSummary
 import com.cherba29.tally.data.summary
 import com.cherba29.tally.schema.GqlSummaryData
 import com.cherba29.tally.schema.GqlTransfersSummary
+import com.cherba29.tally.schema.toGql
 import com.cherba29.tally.schema.toGqlSummaryData
 import com.expediagroup.graphql.generator.annotations.GraphQLDescription
 import com.expediagroup.graphql.server.operations.Query
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.measureTimedValue
 
-class SummaryService(val loader: Loader) : Query {
+class SummaryService(val loader: BudgetProvider) : Query {
   /**
    * Computes summary data over range of months from provided monthly summaries.
    * @param accountPath path to summary, concatenated with / separator.
@@ -54,7 +55,7 @@ class SummaryService(val loader: Loader) : Query {
     val (result, timeTaken) = measureTimedValue {
       try {
         val budget = loader.budget()
-        budget.transfersSummary(accountPath, startMonth, endMonth)
+        budget.transfersSummary(accountPath, startMonth, endMonth).toGql()
       } catch (e: Exception) {
         logger.error(e) {
           "Error while processing transfersSummary query accountType=$accountPath " +

@@ -10,6 +10,8 @@ import graphql.GraphqlErrorBuilder
 import graphql.execution.DataFetcherExceptionHandler
 import graphql.execution.DataFetcherExceptionHandlerParameters
 import graphql.execution.DataFetcherExceptionHandlerResult
+import graphql.execution.ResultPath
+import graphql.language.SourceLocation
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CompletableFuture
@@ -41,7 +43,7 @@ class LoggingDataFetcherExceptionHandler : DataFetcherExceptionHandler {
     }
 
     val error: GraphQLError = when (exception) {
-      is BudgetLoadingException -> exception.toGraphQLError(sourceLocation, path)
+      is BudgetLoadingException -> toGraphQLError(exception, sourceLocation, path)
       is GraphQLError ->
         GraphqlErrorBuilder
           .newError()
@@ -57,6 +59,25 @@ class LoggingDataFetcherExceptionHandler : DataFetcherExceptionHandler {
     val result = DataFetcherExceptionHandlerResult.newResult().error(error).build()
     return CompletableFuture.completedFuture(result)
   }
+
+  private fun toGraphQLError(
+    exception: BudgetLoadingException,
+    location: SourceLocation?,
+    path: ResultPath?
+  ): GraphQLError =
+    GraphqlErrorBuilder
+      .newError()
+      .message(exception.message ?: "Budget loading error")
+      .location(location)
+      .path(path)
+      .errorType(ErrorType.DataFetchingException)
+      .extensions(
+        buildMap {
+          exception.fileName?.let { put("file", it) }
+          exception.lineNumber?.let { put("line", it) }
+          exception.fieldPath?.let { put("fieldPath", it) }
+        }
+      ).build()
 
   private fun unwrap(exception: Throwable): Throwable {
     var current = exception

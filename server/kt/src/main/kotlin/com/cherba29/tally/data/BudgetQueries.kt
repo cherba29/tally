@@ -6,10 +6,7 @@ import com.cherba29.tally.core.rangeTo
 import com.cherba29.tally.core.reduceTo
 import com.cherba29.tally.data.builder.MonthRangeSummaryStatementBuilder
 import com.cherba29.tally.recurring.RecurringGroup
-import com.cherba29.tally.schema.GqlTable
-import com.cherba29.tally.schema.GqlTableRow
-import com.cherba29.tally.schema.toGql
-import com.cherba29.tally.schema.toGqlTableCell
+import com.cherba29.tally.statement.Statement
 import com.cherba29.tally.statement.SummaryStatement
 import com.cherba29.tally.statement.TransactionStatement
 import com.cherba29.tally.utils.TreeNode
@@ -23,6 +20,25 @@ data class StatementQueryResult(
   val node: TreeNode.Leaf<Profile>,
   val statement: TransactionStatement,
   val isClosed: Boolean
+)
+
+data class TableCellData(
+  val month: Month,
+  val statement: Statement,
+  val isClosed: Boolean
+)
+
+data class TableRowData(
+  val node: TreeNode<Profile>,
+  val cells: List<TableCellData>
+)
+
+data class TableQueryResult(
+  val currentOwner: String,
+  val owners: List<String>,
+  val months: List<Month>,
+  val monthCompleteness: List<Float>,
+  val rows: List<TableRowData>
 )
 
 /**
@@ -104,7 +120,7 @@ fun Budget.table(
   owner: String?,
   startMonth: Month,
   endMonth: Month
-): GqlTable {
+): TableQueryResult {
   val requestedMonths = months.reduceTo(startMonth..endMonth)?.sortedDescending()
   if (requestedMonths.isNullOrEmpty()) {
     throw IllegalArgumentException(
@@ -125,7 +141,7 @@ fun Budget.table(
       "Owner $forOwner is not in account tree, known owners ${tree.children.joinToString { it.name }}"
     )
 
-  val rows = mutableListOf<GqlTableRow>()
+  val rows = mutableListOf<TableRowData>()
   for (treeNode in ownerTree.traverseDepthDown()) {
     val monthMap = nodeToStatement[treeNode]
       ?: throw IllegalArgumentException(
@@ -133,34 +149,22 @@ fun Budget.table(
       )
 
     val cells = requestedMonths.map { month ->
-      monthMap[month]?.toGqlTableCell(isClosed(treeNode, month))
+      val statement = monthMap[month]
         ?: throw IllegalStateException(
           "Missing statement for ${treeNode.pathString} for month $month, " +
             "only available ${monthMap.keys}"
         )
+      TableCellData(month = month, statement = statement, isClosed = isClosed(treeNode, month))
     }
 
     if (cells.any { c -> !c.isClosed }) {
-      val account = treeNode.data.account
-      rows.add(
-        GqlTableRow(
-          id = treeNode.pathString,
-          title = treeNode.name,
-          indent = treeNode.path.size - 1,
-          account = account?.toGql(treeNode.data.isExternal, treeNode.children.isNotEmpty()),
-          isTotal = treeNode.children.isNotEmpty(),
-          cells = cells,
-          isSpace = false,
-          isInactive = treeNode.data.isInactive,
-          isNormal = treeNode.children.isEmpty()
-        )
-      )
+      rows.add(TableRowData(node = treeNode, cells = cells))
     }
   }
   val monthCompleteness = requestedMonths.map { month ->
     MonthCompleteness.monthCompletenessPercent(this, ownerTree, month)
   }
-  return GqlTable(
+  return TableQueryResult(
     currentOwner = forOwner,
     owners = owners,
     months = requestedMonths,

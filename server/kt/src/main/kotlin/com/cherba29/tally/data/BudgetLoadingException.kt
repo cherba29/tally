@@ -1,15 +1,9 @@
 package com.cherba29.tally.data
 
-import graphql.ErrorType
-import graphql.GraphQLError
-import graphql.GraphqlErrorBuilder
-import graphql.execution.ResultPath
-import graphql.language.SourceLocation
 import java.nio.file.Path
 
 /**
- * Exception representing budget loading and validation errors.
- * Provides file and line metadata and can be converted directly to a GraphQLError.
+ * Exception representing budget loading and validation errors with optional file, line, and field metadata.
  */
 class BudgetLoadingException(
   message: String,
@@ -17,25 +11,7 @@ class BudgetLoadingException(
   val fileName: String? = null,
   val lineNumber: Int? = null,
   val fieldPath: String? = null
-) : IllegalArgumentException(message, cause) {
-  fun toGraphQLError(
-    location: SourceLocation? = null,
-    path: ResultPath? = null
-  ): GraphQLError =
-    GraphqlErrorBuilder
-      .newError()
-      .message(message ?: "Budget loading error")
-      .location(location)
-      .path(path)
-      .errorType(ErrorType.DataFetchingException)
-      .extensions(
-        buildMap {
-          fileName?.let { put("file", it) }
-          lineNumber?.let { put("line", it) }
-          fieldPath?.let { put("fieldPath", it) }
-        }
-      ).build()
-}
+) : IllegalArgumentException(message, cause)
 
 private val WHILE_PROCESSING_REGEX = Regex("""while processing ([^,\s]+?)(?::(\d+))?(?:,\s*|$)""")
 private val AT_FIELD_PATH_REGEX = Regex(""" at ("[^"]+"(?:->"?[^"]+"?)*) while processing""")

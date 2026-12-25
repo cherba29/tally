@@ -6,6 +6,9 @@ import com.cherba29.tally.core.DayInMonth
 import com.cherba29.tally.core.Month
 import com.cherba29.tally.core.Transaction
 import com.cherba29.tally.data.Profile
+import com.cherba29.tally.data.TableQueryResult
+import com.cherba29.tally.data.builder.MonthTransferSummary
+import com.cherba29.tally.data.builder.TransfersSummaryData
 import com.cherba29.tally.recurring.RecurringGroup
 import com.cherba29.tally.recurring.RecurringOccurrence
 import com.cherba29.tally.statement.Statement
@@ -221,13 +224,57 @@ fun SummaryStatement.toGqlSummaryData(
 ): GqlSummaryData =
   GqlSummaryData(
     statements = statements.toSortedMap().map { (treeNode, stmt) ->
-      when (stmt) {
-        // Treat it as regular statement.
-        is SummaryStatement -> (stmt as Statement).toGql(treeNode.name, isClosed(treeNode, stmt.monthRange.first))
-        else -> stmt.toGql(treeNode.name, isClosed(treeNode, stmt.monthRange.first))
-      }
+      stmt.toGql(treeNode.name, isClosed(treeNode, stmt.monthRange.first))
     },
     total = toGql(summaryName)
+  )
+
+fun TableQueryResult.toGql(): GqlTable =
+  GqlTable(
+    currentOwner = currentOwner,
+    owners = owners,
+    months = months,
+    monthCompleteness = monthCompleteness,
+    rows = rows.map { row ->
+      val treeNode = row.node
+      val account = treeNode.data.account
+      GqlTableRow(
+        id = treeNode.pathString,
+        title = treeNode.name,
+        indent = treeNode.path.size - 1,
+        account = account?.toGql(treeNode.data.isExternal, treeNode.children.isNotEmpty()),
+        isTotal = treeNode.children.isNotEmpty(),
+        cells = row.cells.map { cell -> cell.statement.toGqlTableCell(cell.isClosed) },
+        isSpace = false,
+        isInactive = treeNode.data.isInactive,
+        isNormal = treeNode.children.isEmpty()
+      )
+    }
+  )
+
+fun MonthTransferSummary.toGql(): GqlMonthTransferSummary =
+  GqlMonthTransferSummary(
+    internalTransfers = internalTransfers,
+    externalTransfers = externalTransfers,
+    totalMonthTransfers = totalMonthTransfers,
+    totalInternalTransfers = totalInternalTransfers,
+    totalInternalTransfersPrct = totalInternalTransfersPrct,
+    totalInternalTransfersAnnualPrct = totalInternalTransfersAnnualPrct,
+    weightedInternalAge = weightedInternalAge,
+    totalExternalTransfers = totalExternalTransfers,
+    totalExternalTransfersPrct = totalExternalTransfersPrct,
+    totalExternalTransfersAnnualPrct = totalExternalTransfersAnnualPrct,
+    weightedExternalAge = weightedExternalAge,
+    totalTransfers = totalTransfers,
+    totalAnnualPrct = totalAnnualPrct,
+    weightedAge = weightedAge,
+    unaccounted = unaccounted
+  )
+
+fun TransfersSummaryData.toGql(): GqlTransfersSummary =
+  GqlTransfersSummary(
+    months = months,
+    data = data.map { it.toGql() }
   )
 
 fun Statement.toGql(

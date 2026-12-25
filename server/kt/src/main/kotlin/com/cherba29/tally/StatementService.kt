@@ -1,7 +1,7 @@
 package com.cherba29.tally
 
 import com.cherba29.tally.core.Month
-import com.cherba29.tally.data.Loader
+import com.cherba29.tally.data.BudgetProvider
 import com.cherba29.tally.data.statement
 import com.cherba29.tally.schema.GqlStatement
 import com.cherba29.tally.schema.toGql
@@ -10,7 +10,7 @@ import com.expediagroup.graphql.server.operations.Query
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.time.measureTimedValue
 
-class StatementService(val loader: Loader) : Query {
+class StatementService(val loader: BudgetProvider) : Query {
   @GraphQLDescription("Returns a monthly statement for given account.")
   suspend fun statement(
     accountPath: String,

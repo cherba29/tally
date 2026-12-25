@@ -11,7 +11,9 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -36,38 +38,52 @@ sealed interface LoadResult {
   data class Failure(val error: Throwable) : LoadResult
 }
 
+interface BudgetProvider {
+  val updates: Flow<LoadResult>
+
+  suspend fun budget(): Budget
+}
+
 class Loader(
   pathUpdates: Flow<WatchResult>,
   watchScope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + LogContext("budget-loader")),
   private val timeSource: TimeSource = TimeSource.Monotonic,
-  private val processedBudget: ProcessedBudget = ProcessedBudget(timeSource, watchScope),
+  processedBudget: ProcessedBudget? = null,
   private val transientErrorRetryDelays: List<Duration> = DEFAULT_TRANSIENT_ERROR_RETRY_DELAYS
-) : AutoCloseable {
-  val loadedOn: Duration? get() = processedBudget.loadedOn
+) : BudgetProvider, AutoCloseable {
+  private val loaderScope: CoroutineScope = CoroutineScope(
+    watchScope.coroutineContext + SupervisorJob(watchScope.coroutineContext[Job]) + LogContext("budget-loader")
+  )
+  private val budgetState: ProcessedBudget = processedBudget ?: ProcessedBudget(timeSource, loaderScope)
+
+  val loadedOn: Duration? get() = budgetState.loadedOn
   private val _updates =
     MutableSharedFlow<LoadResult>(replay = 0, extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-  val updates: Flow<LoadResult> = _updates.asSharedFlow()
+  override val updates: Flow<LoadResult> = _updates.asSharedFlow()
 
   private val state = LastSetFlowState<LoadResult>(
     pathUpdates.map { result ->
       withLogContext("budget-loader") {
-        process(processedBudget, result) { rootPath, relativePath ->
-          addFileWithRetry(processedBudget, rootPath, relativePath, transientErrorRetryDelays)
+        process(budgetState, result) { rootPath, relativePath ->
+          addFileWithRetry(budgetState, rootPath, relativePath, transientErrorRetryDelays)
         }
       }?.also {
         _updates.tryEmit(it)
       }
     },
-    watchScope
+    loaderScope
   )
 
-  suspend fun budget(): Budget =
+  override suspend fun budget(): Budget =
     when (val result = state.last()) {
       is LoadResult.Success -> result.budget
       is LoadResult.Failure -> throw result.error
     }
 
-  override fun close() = state.close()
+  override fun close() {
+    state.close()
+    loaderScope.cancel()
+  }
 
   companion object {
     private val logger = KotlinLogging.logger {}
