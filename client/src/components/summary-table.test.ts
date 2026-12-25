@@ -100,7 +100,7 @@ describe('SummaryTable component', () => {
           userName: ''
         },
         cells: [{
-          addSub: undefined,
+          addSub: 0,
           annualizedPercentChange: 0,
           balanced: false,
           hasProjectedTransfer: false,
@@ -111,7 +111,7 @@ describe('SummaryTable component', () => {
           month: 'Aug2026',
           percentChange: 0
         }, {
-          addSub: undefined,
+          addSub: 0,
           annualizedPercentChange: 0,
           balanced: false,
           hasProjectedTransfer: false,
@@ -149,7 +149,7 @@ describe('SummaryTable component', () => {
           userName: ''
         },
         cells: [{
-          addSub: undefined,
+          addSub: 0,
           annualizedPercentChange: 0,
           balanced: false,
           hasProjectedTransfer: false,
@@ -157,10 +157,10 @@ describe('SummaryTable component', () => {
           isCovered: false,
           isProjected: false,
           isProjectedCovered: false,
-          month: undefined,
+          month: 'Aug2026',
           percentChange: 0
         }, {
-          addSub: undefined,
+          addSub: 0,
           annualizedPercentChange: 0,
           balanced: false,
           hasProjectedTransfer: false,
@@ -168,7 +168,7 @@ describe('SummaryTable component', () => {
           isCovered: false,
           isProjected: false,
           isProjectedCovered: false,
-          month: undefined,
+          month: 'Jul2026',
           percentChange: 0
         }],
         id: 'internal/test-account1',
@@ -219,22 +219,22 @@ describe('SummaryTable component', () => {
         <tbody>
           <tr class="total-row" id="row-0">
             <td><expand-button></expand-button><b>internal</b></td>
-            <td class="add_sub" title="Net transactions for Aug2026 — click to view transfers summary">—</td>
+            <td class="add_sub" title="Net transactions for Aug2026 — click to view transfers summary">0.00</td>
             <td class="balance balance-unset summary-balance" title="Ending balance is not set&#10;Click to view summary">—</td>
             <td class="change">0</td>
             <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
-            <td class="add_sub" title="Net transactions for Jul2026 — click to view transfers summary">—</td>
+            <td class="add_sub" title="Net transactions for Jul2026 — click to view transfers summary">0.00</td>
             <td class="balance balance-unset summary-balance" title="Ending balance is not set&#10;Click to view summary">—</td>
             <td class="change">0</td>
             <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
           </tr>
           <tr class="normal-row" id="row-1">
             <td id="test-account1">test-account1</td>
-            <td class="add_sub" title="Net transactions — click to view transfers summary">—</td>
+            <td class="add_sub" title="Net transactions for Aug2026 — click to view transfers summary">0.00</td>
             <td class="balance balance-unset coverage-uncovered" title="Ending balance is not set&#10;Does not cover negative balance with a payment in the next month&#10;Click to view statement">—</td>
             <td class="change">0</td>
             <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>
-            <td class="add_sub" title="Net transactions — click to view transfers summary">—</td>
+            <td class="add_sub" title="Net transactions for Jul2026 — click to view transfers summary">0.00</td>
             <td class="balance balance-unset coverage-uncovered" title="Ending balance is not set&#10;Does not cover negative balance with a payment in the next month&#10;Click to view statement">—</td>
             <td class="change">0</td>
             <td class="month-end unaccounted" title="Unaccounted amount unavailable (missing start or end balance)">—</td>

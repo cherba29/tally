@@ -20,7 +20,7 @@ object LocalDateCoercing : Coercing<LocalDate, String> {
     runCatching {
       LocalDate.parse(serialize(input, graphQLContext, locale))
     }.getOrElse {
-      throw CoercingParseValueException("Expected valid LocalData but was '$input'")
+      throw CoercingParseValueException("Expected valid LocalDate but was '$input'")
     }
 
   override fun parseLiteral(

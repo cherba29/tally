@@ -30,8 +30,9 @@ class ProcessedBudget(
   internal var lastRebuildWasIncremental: Boolean = false
     private set
   var budget: Budget? = null
+    private set
 
-  val dataPayload: Budget get() = budget!!
+  val dataPayload: Budget get() = checkNotNull(budget) { "Budget has not been built yet" }
   private val startTime = timeSource.markNow()
   private var processedOn: Duration? = null // Not yet processed
   val loadedOn: Duration? get() = processedOn

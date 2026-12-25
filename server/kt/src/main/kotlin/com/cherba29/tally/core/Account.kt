@@ -32,7 +32,7 @@ data class Account(
   val userName: String? = null,
   val password: String? = null,
   // Day when statement closes for this account.
-  val statementCloseDate: DayInMonth = DayInMonth.Unknown()
+  val statementCloseDate: DayInMonth = DayInMonth.Unknown
 ) {
   override fun toString(): String =
     "Account $name /${path.joinToString("/")}${if (closedOn == null) "" else " Closed $closedOn"}"
@@ -44,13 +44,15 @@ data class Account(
       (month < openedOn) // Before or on open.
   }
 
-  fun cloneInactive(): Account =
-    copy(
+  fun cloneInactive(): Account {
+    val closeMonth = checkNotNull(closedOn) { "Cannot create inactive clone of open account $name" }
+    return copy(
       name = "_$name",
       path = path + INACTIVE_NAME,
-      openedOn = closedOn!!,
+      openedOn = closeMonth,
       closedOn = null
     )
+  }
 
   companion object {
     const val EXTERNAL_NAME = "external"

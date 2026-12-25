@@ -5,6 +5,7 @@ import {customElement, property, state} from 'lit/decorators.js';
 
 import {dateFormat, currency, isProjected, formatCadence} from '../format';
 import {type GqlBalance, type GqlStatement, type GqlTransaction} from '../gql_types';
+import {type Month} from '../month';
 import {
   DEFAULT_SORT_ORDER,
   sortTransactionsWithRunningBalance,
@@ -207,7 +208,7 @@ export class BalanceTooltip extends LitElement {
     `,
   ];
 
-  private __month: string = '';
+  private __month: Month | string = '';
   private __stmt: GqlStatement | undefined = undefined;
 
   @state()
@@ -217,12 +218,12 @@ export class BalanceTooltip extends LitElement {
   accountName: string = '';
 
   @property()
-  set month(value: string) {
+  set month(value: Month | string) {
     const oldValue = this.__month;
     this.__month = value;
     this.requestUpdate('month', oldValue);
   }
-  get month() {
+  get month(): Month | string {
     return this.__month;
   }
 

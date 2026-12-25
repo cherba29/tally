@@ -206,13 +206,14 @@ class BudgetBuilder {
 
   private fun buildTransactionStatements(
     treeRoot: TreeNode<Profile>,
-    resolvedTransfers: List<ResolvedTransfer>
+    resolvedTransfers: List<ResolvedTransfer>,
+    range: MonthRange
   ): Map<TreeNode.Leaf<Profile>, Map<Month, TransactionStatement>> {
     // Backfill external inactive account balances.
     for (accountNode in treeRoot.traverseLeaves()) {
       if (accountNode.data.isInactive) {
         var lastBalance: Balance? = null
-        for (month in monthRange!!) {
+        for (month in range) {
           val accountBalances = balances.getOrPut(accountNode.path) { mutableMapOf() }
           val currentBalance = accountBalances[month]
           if (currentBalance == null) {
@@ -234,7 +235,7 @@ class BudgetBuilder {
     statementBuilders.putAll(
       treeRoot.traverseLeaves().associateWith {
         val builder = MonthTransactionStatementBuilder()
-        builder.months = monthRange!!
+        builder.months = range
         builder.monthlyBalances = leafToBalances[it] ?: mapOf()
         builder
       }
@@ -323,7 +324,8 @@ class BudgetBuilder {
   fun build(recurringContext: RecurringBuildContext? = null): Budget = buildWithSnapshot(recurringContext).budget
 
   internal fun buildWithSnapshot(recurringContext: RecurringBuildContext? = null): BuildSnapshot {
-    if (monthRange?.isEmpty() ?: true) {
+    val range = monthRange
+    if (range == null || range.isEmpty()) {
       throw IllegalArgumentException("Budget must have at least one month.")
     }
 
@@ -338,7 +340,7 @@ class BudgetBuilder {
 
     val nodeToStatement = mutableMapOf<TreeNode<Profile>, Map<Month, Statement>>()
     val (numTransactions, elapsedTransactionTime) = timeSource.measureTimedValue {
-      val transactionStatements = buildTransactionStatements(treeRoot, resolvedTransfers)
+      val transactionStatements = buildTransactionStatements(treeRoot, resolvedTransfers, range)
       nodeToStatement.putAll(transactionStatements)
       transactionStatements.values.sumOf { it.values.sumOf { stmt -> stmt.transactions.size } }
     }
@@ -367,7 +369,7 @@ class BudgetBuilder {
     }
 
     val builtBudget = Budget(
-      months = monthRange!!,
+      months = range,
       tree = treeRoot,
       nodeToStatement = nodeToStatement,
       recurringIndexDeferred = recurringDeferred,

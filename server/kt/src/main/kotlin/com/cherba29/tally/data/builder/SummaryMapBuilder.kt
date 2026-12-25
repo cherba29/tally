@@ -28,8 +28,9 @@ class SummaryMapBuilder {
     month: Month,
     statement: Statement
   ) {
+    val parent = requireNotNull(treeNode.parent) { "Cannot add summary statement for root node $treeNode" }
     summaryStatements
-      .getOrPut(treeNode.parent!!) {
+      .getOrPut(parent) {
         mutableMapOf()
       }.getOrPut(month) {
         MonthSummaryStatementBuilder()

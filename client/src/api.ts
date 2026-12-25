@@ -1,5 +1,11 @@
 import {type Query} from './gql_types';
 
+export type TableQueryData = Pick<Query, 'table'>;
+export type SummaryQueryData = Pick<Query, 'summary'>;
+export type TransfersSummaryQueryData = Pick<Query, 'transfersSummary'>;
+export type StatementQueryData = Pick<Query, 'statement'>;
+export type RecurringTransactionsQueryData = Pick<Query, 'recurringTransactions'>;
+
 export type ConnectionState = 'connected' | 'reconnecting' | 'disconnected';
 
 export interface GraphQLErrorInfo {
@@ -82,8 +88,8 @@ export class BackendClient {
     owner: string,
     startMonth: string,
     endMonth: string
-  ): Promise<QueryResult<Query>> {
-    return this.executeQuery<Query>(
+  ): Promise<QueryResult<TableQueryData>> {
+    return this.executeQuery<TableQueryData>(
       'table',
       `
         query table($owner: String!, $startMonth: GqlMonth!, $endMonth: GqlMonth!) {
@@ -151,8 +157,8 @@ export class BackendClient {
     accountPath: string,
     startMonth: string | undefined,
     endMonth: string
-  ): Promise<QueryResult<Query>> {
-    return this.executeQuery<Query>(
+  ): Promise<QueryResult<SummaryQueryData>> {
+    return this.executeQuery<SummaryQueryData>(
       'summary',
       `
         query summary(
@@ -236,8 +242,8 @@ export class BackendClient {
     accountPath: string,
     startMonth: string | undefined,
     endMonth: string
-  ): Promise<QueryResult<Query>> {
-    return this.executeQuery<Query>(
+  ): Promise<QueryResult<TransfersSummaryQueryData>> {
+    return this.executeQuery<TransfersSummaryQueryData>(
       'transfersSummary',
       `
         query transfersSummary(
@@ -283,8 +289,8 @@ export class BackendClient {
    * Load statement data via GraphQL.
    * @return promise of query result.
    */
-  loadStatement(accountPath: string, month: string): Promise<QueryResult<Query>> {
-    return this.executeQuery<Query>(
+  loadStatement(accountPath: string, month: string): Promise<QueryResult<StatementQueryData>> {
+    return this.executeQuery<StatementQueryData>(
       'statement',
       `
         query statement($accountPath: String!, $month: GqlMonth!) {
@@ -347,8 +353,8 @@ export class BackendClient {
   loadRecurringTransactions(
     groupId: string,
     accountPath?: string
-  ): Promise<QueryResult<Query>> {
-    return this.executeQuery<Query>(
+  ): Promise<QueryResult<RecurringTransactionsQueryData>> {
+    return this.executeQuery<RecurringTransactionsQueryData>(
       'recurringTransactions',
       `
         query recurringTransactions($groupId: String!, $accountPath: String = null) {

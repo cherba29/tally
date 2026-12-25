@@ -56,7 +56,7 @@ class MonthTransactionStatementBuilder {
         monthlyTransfers[month]?.forEach { addTransfer(it) }
         endBalance = nextMonthStatement.startBalance
         isCovered =
-          endBalance == null || endBalance!!.amount >= 0 || nextMonthStatement.coversPrevious
+          (endBalance?.amount ?: 0L) >= 0 || nextMonthStatement.coversPrevious
         isProjectedCovered = isCovered || nextMonthStatement.coversProjectedPrevious
       }
       accountStatements[month] = nextMonthStatement

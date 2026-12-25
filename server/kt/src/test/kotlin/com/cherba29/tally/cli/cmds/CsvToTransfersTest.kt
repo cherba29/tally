@@ -195,5 +195,24 @@ class CsvToTransfersTest : DescribeSpec({
         """.trimIndent()
       result.statusCode shouldBe 0
     }
+
+    it("preserves exact decimal precision for large amounts without Float rounding") {
+      val csvPath = (
+        tempdir("tally-", keepOnFailure = false).toPath() /
+          "large.csv"
+      ).createFile()
+
+      csvPath.writeText(
+        """
+        Status,Date,Description,Debit,Credit
+        Cleared,07/17/2025,"WIRE TRANSFER","$1,234,567.89",
+        """.trimIndent()
+      )
+
+      val result = CsvToTransfers().test(listOf("--csv-file=$csvPath"))
+      result.stderr shouldBe ""
+      result.statusCode shouldBe 0
+      result.stdout shouldContain "camt: 1234567.89,"
+    }
   }
 })

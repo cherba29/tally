@@ -210,7 +210,7 @@ internal class IncrementalBudgetState private constructor(
                 }
               }
               endBalance = nextStmt?.startBalance
-              isCovered = endBalance == null || endBalance!!.amount >= 0 || (nextStmt?.coversPrevious ?: false)
+              isCovered = (endBalance?.amount ?: 0L) >= 0 || (nextStmt?.coversPrevious ?: false)
               isProjectedCovered = isCovered || (nextStmt?.coversProjectedPrevious ?: false)
             }
           } catch (e: Exception) {

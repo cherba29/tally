@@ -50,7 +50,7 @@ class MonthSummaryStatementBuilder {
       totalTransfers,
       totalPayments,
       income,
-      statements
+      statements.toMap()
     )
   }
 

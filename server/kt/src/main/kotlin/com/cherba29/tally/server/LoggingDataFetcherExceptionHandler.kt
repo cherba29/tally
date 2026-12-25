@@ -60,10 +60,8 @@ class LoggingDataFetcherExceptionHandler : DataFetcherExceptionHandler {
 
   private fun unwrap(exception: Throwable): Throwable {
     var current = exception
-    while ((current is CompletionException || current is InvocationTargetException) &&
-      current.cause != null
-    ) {
-      current = current.cause!!
+    while (current is CompletionException || current is InvocationTargetException) {
+      current = current.cause ?: break
     }
     return current
   }

@@ -39,7 +39,7 @@ class Report : CliktCommand() {
     if (accountNode !is TreeNode.Leaf) {
       throw CliktError("'$account' does not exist ")
     }
-    val stmtAccount = accountNode.data.account!!
+    val stmtAccount = requireNotNull(accountNode.data.account) { "No account data for '$account'" }
 
     val monthStatements = payload.nodeToStatement[accountNode] ?: mapOf()
     echo(HEADER_ROW.joinToString(","))

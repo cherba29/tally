@@ -13,20 +13,7 @@ describe('BalanceSummaryTooltip component', () => {
     const closePopup = () => {};
     const monthRangeChange = () => {};
     const summaryEntries: StatementEntry[] = [];
-    const summary: GqlSummaryStatement = {
-      addSub: undefined,
-      annualizedPercentChange: 0,
-      change: undefined,
-      inFlows: undefined,
-      income: undefined,
-      month: undefined,
-      name: '',
-      outFlows: undefined,
-      percentChange: 0,
-      totalPayments: undefined,
-      totalTransfers: undefined,
-      unaccounted: undefined
-    };
+    const summary: GqlSummaryStatement | undefined = undefined;
 
     const element = await fixture<BalanceSummaryTooltip>(
       html`<balance-summary-tooltip 

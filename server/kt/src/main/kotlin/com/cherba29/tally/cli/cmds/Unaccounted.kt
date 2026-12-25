@@ -59,14 +59,16 @@ class Unaccounted : CliktCommand() {
       }
       val accountRecord = treeNode.data.account
         ?: throw IllegalStateException("No matching account for $treeNode")
+      val start = startMonth
+      val end = endMonth
       for ((month, transactionStatement) in monthTransactionStatements) {
         if (accountRecord.isClosed(month)) {
           continue
         }
-        if (startMonth != null && transactionStatement.monthRange.last < startMonth!!) {
+        if (start != null && transactionStatement.monthRange.last < start) {
           continue
         }
-        if (endMonth != null && endMonth!! < transactionStatement.monthRange.first) {
+        if (end != null && end < transactionStatement.monthRange.first) {
           continue
         }
         if (

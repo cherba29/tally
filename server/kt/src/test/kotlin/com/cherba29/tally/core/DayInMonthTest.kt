@@ -9,7 +9,7 @@ import io.kotest.matchers.shouldBe
 class DayInMonthTest : DescribeSpec({
   describe("fromString") {
     it("parses null") {
-      DayInMonth.fromString(null) shouldBe DayInMonth.Unknown()
+      DayInMonth.fromString(null) shouldBe DayInMonth.Unknown
     }
     it("fails on empty") {
       val error = shouldThrow<IllegalArgumentException> {
@@ -29,6 +29,14 @@ class DayInMonthTest : DescribeSpec({
       DayInMonth.fromString("last_of_month") shouldBe
         DayInMonth.RelativeDay(DayInMonth.Relative.LAST_OF_MONTH)
     }
+    it("rejects out of range absolute day") {
+      shouldThrow<IllegalArgumentException> {
+        DayInMonth.fromString("0")
+      }
+      shouldThrow<IllegalArgumentException> {
+        DayInMonth.fromString("32")
+      }
+    }
   }
   describe("compareTo") {
     it("absolute greater than relative") {
@@ -40,20 +48,20 @@ class DayInMonthTest : DescribeSpec({
         .compareTo(DayInMonth.AbsoluteDay(5)) shouldBe -1
     }
     it("absolute greater than unknown") {
-      DayInMonth.AbsoluteDay(5).compareTo(DayInMonth.Unknown()) shouldBeGreaterThan 0
-      DayInMonth.Unknown().compareTo(DayInMonth.AbsoluteDay(5)) shouldBeLessThan 0
+      DayInMonth.AbsoluteDay(5).compareTo(DayInMonth.Unknown) shouldBeGreaterThan 0
+      DayInMonth.Unknown.compareTo(DayInMonth.AbsoluteDay(5)) shouldBeLessThan 0
     }
     it("relative greater than unknown") {
-      DayInMonth.RelativeDay(DayInMonth.Relative.FIRST_OF_MONTH).compareTo(DayInMonth.Unknown()) shouldBeGreaterThan 0
-      DayInMonth.Unknown().compareTo(DayInMonth.RelativeDay(DayInMonth.Relative.FIRST_OF_MONTH)) shouldBeLessThan 0
+      DayInMonth.RelativeDay(DayInMonth.Relative.FIRST_OF_MONTH).compareTo(DayInMonth.Unknown) shouldBeGreaterThan 0
+      DayInMonth.Unknown.compareTo(DayInMonth.RelativeDay(DayInMonth.Relative.FIRST_OF_MONTH)) shouldBeLessThan 0
     }
     it("unknowns are same") {
-      DayInMonth.Unknown().compareTo(DayInMonth.Unknown()) shouldBe 0
+      DayInMonth.Unknown.compareTo(DayInMonth.Unknown) shouldBe 0
     }
   }
   describe("equals") {
     it("any unknown is same") {
-      DayInMonth.Unknown() shouldBe DayInMonth.Unknown()
+      DayInMonth.Unknown shouldBe DayInMonth.Unknown
     }
   }
 })

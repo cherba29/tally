@@ -15,7 +15,7 @@ import kotlin.collections.component1
  */
 class MonthRangeSummaryStatementBuilder {
   // Map of 'treeNode' -> month -> 'summary statement'.
-  val nodeMonthStatementMap = mutableMapOf<TreeNode<Profile>, MutableMap<Month, Statement>>()
+  private val nodeMonthStatementMap = mutableMapOf<TreeNode<Profile>, MutableMap<Month, Statement>>()
 
   fun addStatement(
     treeNode: TreeNode<Profile>,
@@ -32,14 +32,16 @@ class MonthRangeSummaryStatementBuilder {
   }
 
   fun build(): SummaryStatement {
-    val accumulatedMonthRange: MonthRange? = nodeMonthStatementMap.values
-      .flatMap { it.keys }
-      .fold(null as MonthRange?) { acc, elem -> acc + elem }
+    val accumulatedMonthRange = requireNotNull(
+      nodeMonthStatementMap.values
+        .flatMap { it.keys }
+        .fold(null as MonthRange?) { acc, elem -> acc + elem }
+    ) { "summary build failed: no statements have been added" }
     return MonthSummaryStatementBuilder.builder {
       for ((stmtTreeNode, monthStatementMap) in nodeMonthStatementMap) {
         // Combine all statements for a given account over all months in the range.
         val stmt = makeSummaryStatementFromSubstatements(
-          monthRange = accumulatedMonthRange!!,
+          monthRange = accumulatedMonthRange,
           statements = monthStatementMap
         )
         addStatement(stmtTreeNode, stmt)

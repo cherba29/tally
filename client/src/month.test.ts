@@ -210,5 +210,17 @@ describe('Month', () => {
       expect(m.isBetween(new Month(2020, 5), undefined)).to.equal(true);
       expect(m.isBetween(undefined, new Month(2020, 5))).to.equal(true);
     });
+
+    it('handles negative month transitions across year 0 and rejects malformed strings', () => {
+      const prev = new Month(0, 0).previous(1);
+      expect(prev.year).to.equal(-1);
+      expect(prev.month).to.equal(11);
+      expect(prev.next(1).year).to.equal(0);
+      expect(prev.next(1).month).to.equal(0);
+
+      expect(() => Month.fromString('Jan 2020')).to.throw('Cant get year');
+      expect(() => Month.fromString('Jan2020.5')).to.throw('Cant get year');
+      expect(() => Month.fromString('Jan   ')).to.throw('Cant get year');
+    });
   });
 });

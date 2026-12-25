@@ -35,14 +35,12 @@ export class Month {
 
   next(amount = 1): Month {
     const months = this.year * 12 + this.month + amount;
-    const month = months % 12;
-    return new Month((months - month) / 12, month);
+    const month = ((months % 12) + 12) % 12;
+    return new Month(Math.floor(months / 12), month);
   }
 
   previous(amount = 1): Month {
-    const months = this.year * 12 + this.month - amount;
-    const month = months % 12;
-    return new Month((months - month) / 12, month);
+    return this.next(-amount);
   }
 
   isLess(other: Month): boolean {
@@ -96,11 +94,11 @@ export class Month {
     if (month === undefined) {
       throw new Error(`Cant find month for "${name}"`);
     }
-    const year = Number(name.substring(3));
-    if (isNaN(year)) {
+    const yearStr = name.substring(3);
+    if (!/^-?\d+$/.test(yearStr)) {
       throw Error(`Cant get year from "${name}"`);
     }
-    return new Month(year, month);
+    return new Month(Number(yearStr), month);
   }
 
   static fromDate(date: Date): Month {

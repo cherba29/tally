@@ -48,11 +48,13 @@ class Transactions : CliktCommand() {
       if (account != null && treeNode.name != account) {
         continue
       }
+      val start = startMonth
+      val end = endMonth
       for (transactionStatement in monthTransactionStatements.values) {
-        if (startMonth != null && transactionStatement.monthRange.last < startMonth!!) {
+        if (start != null && transactionStatement.monthRange.last < start) {
           continue
         }
-        if (endMonth != null && endMonth!! < transactionStatement.monthRange.first) {
+        if (end != null && end < transactionStatement.monthRange.first) {
           continue
         }
         var accountEntries = entries[treeNode.name]

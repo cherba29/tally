@@ -6,19 +6,16 @@ sealed interface DayInMonth : Comparable<DayInMonth> {
     LAST_OF_MONTH
   }
 
-  @JvmInline value class AbsoluteDay(val value: Int) : DayInMonth
+  @JvmInline
+  value class AbsoluteDay(val value: Int) : DayInMonth {
+    init {
+      require(value in 1..31) { "Invalid day of month: $value (must be 1..31)" }
+    }
+  }
 
   @JvmInline value class RelativeDay(val value: Relative) : DayInMonth
 
-  class Unknown : DayInMonth {
-    override fun equals(other: Any?): Boolean {
-      if (this === other) return true
-      if (other !is Unknown) return false
-      return true
-    }
-
-    override fun hashCode(): Int = javaClass.hashCode()
-  }
+  data object Unknown : DayInMonth
 
   // Define a ranking order for the type itself
   private val typeOrder: Int
@@ -41,7 +38,7 @@ sealed interface DayInMonth : Comparable<DayInMonth> {
 
   companion object {
     fun fromString(value: String?): DayInMonth {
-      if (value == null) return Unknown()
+      if (value == null) return Unknown
       val intValue = value.toIntOrNull()
       if (intValue != null) {
         return AbsoluteDay(intValue)

@@ -46,28 +46,30 @@ class TransactionStatementBuilder {
   }
 
   fun build(): TransactionStatement {
+    val stmtMonth = checkNotNull(month) { "month must be set before building TransactionStatement" }
     transactions.sort()
 
     val firstTransaction = transactions.firstOrNull()
+    val start = startBalance
     if (firstTransaction != null &&
-      startBalance != null &&
-      firstTransaction.balance.date < startBalance!!.date
+      start != null &&
+      firstTransaction.balance.date < start.date
     ) {
       throw IllegalStateException(
-        "In transaction statement for $month which starts ${startBalance?.date} first transaction " +
+        "In transaction statement for $stmtMonth which starts ${start.date} first transaction " +
           "is too early on ${firstTransaction.balance.date} for amount of ${firstTransaction.balance} " +
           "desc '${firstTransaction.description}' to ${firstTransaction.targetTreeNode.pathString} "
       )
     }
 
     val balanceFromStart = transactions
-      .runningFold(startBalance?.amount) { total, element ->
+      .runningFold(start?.amount) { total, element ->
         total?.plus(element.balance.amount)
       }.drop(1)
 
     return TransactionStatement(
-      month!!..month!!,
-      startBalance,
+      stmtMonth..stmtMonth,
+      start,
       endBalance,
       inFlows,
       outFlows,
@@ -80,8 +82,8 @@ class TransactionStatementBuilder {
       isCovered,
       isProjectedCovered,
       // Transactions are displayed last at the top.
-      transactions.asReversed(),
-      balanceFromStart.asReversed()
+      transactions.reversed(),
+      balanceFromStart.reversed()
     )
   }
 }

@@ -31,7 +31,7 @@ export interface PopupMonthSummaryData {
 export interface PopupTransferSummaryData {
   kind: 'transfers-summary';
   accountPath: string;
-  months: Month[];
+  months: string[];
   monthlyData: GqlMonthTransferSummary[];
 }
 

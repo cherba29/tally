@@ -13,7 +13,9 @@ import com.jsoizo.kotlincsv.reader.withHeader
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format.char
 import kotlinx.datetime.number
+import java.math.BigDecimal
 import java.nio.file.Path
+import java.util.Locale
 import kotlin.text.replace
 
 class CsvToTransfers : CliktCommand("csv-to-transfers") {
@@ -62,23 +64,24 @@ class CsvToTransfers : CliktCommand("csv-to-transfers") {
       ?: throw IllegalArgumentException("Cant find 'Credit' field")
     require(credits.size == dates.size)
 
-    val amountFactor = if (csvMetadata.negated) -1 else 1
+    val amountFactor = if (csvMetadata.negated) BigDecimal.valueOf(-1L) else BigDecimal.ONE
     val amountFormat = csvMetadata.amountFormat
 
     for ((i, date) in dates.withIndex()) {
       val description = descriptions[i]
-      val amount = amountFactor * (
-        debits[i].asAmount() ?: (credits[i].asAmount())
-          ?: throw IllegalArgumentException(
-            "'Credit' or 'Debit' field is not set on row $i for date $date" +
-              " debit='${debits[i]}' credit='${credits[i]}'"
-          )
-      )
+      val rawAmount = debits[i].asAmount()
+        ?: credits[i].asAmount()
+        ?: throw IllegalArgumentException(
+          "'Credit' or 'Debit' field is not set on row $i for date $date" +
+            " debit='${debits[i]}' credit='${credits[i]}'"
+        )
+      val amount = rawAmount.multiply(amountFactor)
 
-      if (amount < 0 && description.contains("payment", ignoreCase = true)) {
+      if (amount < BigDecimal.ZERO && description.contains("payment", ignoreCase = true)) {
         continue
       }
-      echo("    - { grp: $month, date: $date, camt: ${amountFormat.format(amount)}, desc: \"$description\" }")
+      val formattedAmount = String.format(Locale.US, amountFormat, amount)
+      echo("    - { grp: $month, date: $date, camt: $formattedAmount, desc: \"$description\" }")
     }
   }
 
@@ -124,7 +127,9 @@ class CsvToTransfers : CliktCommand("csv-to-transfers") {
       return sb.toString()
     }
 
-    fun String.asAmount() = this.replace(Regex("[$,\\s]+"), "").toFloatOrNull()
+    private val currencyCleanRegex = Regex("[$,\\s]+")
+
+    fun String.asAmount(): BigDecimal? = this.replace(currencyCleanRegex, "").toBigDecimalOrNull()
 
     data class CsvMetadata(
       val name: String,

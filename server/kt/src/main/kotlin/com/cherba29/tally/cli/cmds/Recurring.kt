@@ -82,8 +82,9 @@ class Recurring : CliktCommand() {
       }
       if (!matchesOwner) return false
     }
-    if (account != null) {
-      val normalizedAccount = account!!.trim('/')
+    val acct = account
+    if (acct != null) {
+      val normalizedAccount = acct.trim('/')
       val matchesAccount = group.occurrences.any { occ ->
         occ.fromAccountName == normalizedAccount ||
           occ.toAccountName == normalizedAccount ||
