@@ -1,5 +1,12 @@
 import {dateFormat, formatCadence} from './format';
 import {type GqlBalance, type GqlTransaction} from './gql_types';
+import {
+  type MultiSortCriterion,
+  type SortDirection,
+  updateMultiColumnSort,
+} from './sort-utils';
+
+export type {SortDirection};
 
 export type SortColumn =
   | 'account'
@@ -10,12 +17,7 @@ export type SortColumn =
   | 'date'
   | 'balance';
 
-export type SortDirection = 'asc' | 'desc';
-
-export interface SortCriterion {
-  column: SortColumn;
-  direction: SortDirection;
-}
+export type SortCriterion = MultiSortCriterion<SortColumn>;
 
 export interface SortedTransactionRow {
   transaction: GqlTransaction;
@@ -48,14 +50,7 @@ export function updateSortOrder(
   current: readonly SortCriterion[],
   column: SortColumn
 ): SortCriterion[] {
-  if (current.length > 0 && current[0]!.column === column) {
-    const toggled: SortDirection = current[0]!.direction === 'asc' ? 'desc' : 'asc';
-    return [{column, direction: toggled}, ...current.slice(1)];
-  }
-  const existing = current.find((c) => c.column === column);
-  const direction = existing ? existing.direction : DEFAULT_DIRECTION_BY_COLUMN[column];
-  const rest = current.filter((c) => c.column !== column);
-  return [{column, direction}, ...rest];
+  return updateMultiColumnSort(current, column, DEFAULT_DIRECTION_BY_COLUMN);
 }
 
 function transactionTypeSortKey(t: GqlTransaction): string {

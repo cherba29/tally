@@ -1,5 +1,9 @@
 import {dateFormat} from './format';
-import {type SortDirection} from './statement-sort';
+import {
+  type MultiSortCriterion,
+  type SortDirection,
+  updateMultiColumnSort,
+} from './sort-utils';
 import {type StatementEntry} from './utils';
 
 export type SummarySortColumn =
@@ -19,10 +23,7 @@ export type SummarySortColumn =
   | 'transfers'
   | 'unaccounted';
 
-export interface SummarySortCriterion {
-  column: SummarySortColumn;
-  direction: SortDirection;
-}
+export type SummarySortCriterion = MultiSortCriterion<SummarySortColumn>;
 
 const DEFAULT_DIRECTION_BY_COLUMN: Record<SummarySortColumn, SortDirection> = {
   account: 'asc',
@@ -53,14 +54,7 @@ export function updateSummarySortOrder(
   current: readonly SummarySortCriterion[],
   column: SummarySortColumn
 ): SummarySortCriterion[] {
-  if (current.length > 0 && current[0]!.column === column) {
-    const toggled: SortDirection = current[0]!.direction === 'asc' ? 'desc' : 'asc';
-    return [{column, direction: toggled}, ...current.slice(1)];
-  }
-  const existing = current.find((c) => c.column === column);
-  const direction = existing ? existing.direction : DEFAULT_DIRECTION_BY_COLUMN[column];
-  const rest = current.filter((c) => c.column !== column);
-  return [{column, direction}, ...rest];
+  return updateMultiColumnSort(current, column, DEFAULT_DIRECTION_BY_COLUMN);
 }
 
 function parseNumeric(value: unknown): number | null {

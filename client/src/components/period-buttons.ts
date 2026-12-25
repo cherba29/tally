@@ -89,17 +89,8 @@ export class PeriodButtons extends LitElement {
     }
   `;
 
-  private __currentMonth!: Month;
-
-  @property()
-  set currentMonth(value: Month) {
-    const oldValue = this.__currentMonth;
-    this.__currentMonth = value;
-    this.requestUpdate('currentMonth', oldValue);
-  }
-  get currentMonth() {
-    return this.__currentMonth;
-  }
+  @property({attribute: false})
+  currentMonth!: Month;
 
   @state()
   private selectedView: keyof typeof SummaryView = 'MONTH_1';

@@ -12,7 +12,7 @@ export class ExpandButton extends LitElement {
       font-size: 10px;
     }
   `;
-  @property() expanded = true;
+  @property({type: Boolean}) expanded = true;
 
   toggle() {
     this.expanded = !this.expanded;
@@ -22,7 +22,6 @@ export class ExpandButton extends LitElement {
       composed: true,
     });
     this.dispatchEvent(event);
-    this.requestUpdate('expanded', !this.expanded);
   }
 
   override render() {

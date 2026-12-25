@@ -2,10 +2,12 @@ import './expand-button';
 
 import {LitElement, css, html, nothing, type PropertyValues} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
+import {classMap, type ClassInfo} from 'lit/directives/class-map.js';
+import {repeat} from 'lit/directives/repeat.js';
 import {currency} from '../format';
 import {type GqlAccount, type GqlTableRow, type GqlTableCell} from '../gql_types';
-import {classMap, type ClassInfo} from 'lit/directives/class-map.js';
 import {Month} from '../month';
+import {copyAmountToClipboard} from './tooltip-helpers';
 
 export type CellClickEventData = {
   mouseEvent: MouseEvent;
@@ -19,9 +21,6 @@ export type CellClickEventData = {
 @customElement('summary-table')
 export class SummaryTable extends LitElement {
   static override styles = css`
-    body {
-      font-size: 80%;
-    }
     .account_type {
       font-weight: bold;
     }
@@ -291,17 +290,7 @@ export class SummaryTable extends LitElement {
   }
 
   copyToClipBoard(amount: number | null | undefined) {
-    if (amount != null || amount != undefined) {
-      const text = (amount / 100.0).toFixed(2);
-      navigator.clipboard.writeText(text);
-      this.dispatchEvent(
-        new CustomEvent('copied', {
-          detail: {text},
-          bubbles: true,
-          composed: true,
-        })
-      );
-    }
+    copyAmountToClipboard(this, amount);
   }
 
   private toggleRow(rowKey: string, expanded: boolean) {
@@ -405,14 +394,76 @@ export class SummaryTable extends LitElement {
     return `Net transactions${monthSuffix} — click to view transfers summary`;
   }
 
-  override render() {
-    const unaccountedClass = (c: GqlTableCell): ClassInfo => ({
+  private unaccountedClass(c: GqlTableCell): ClassInfo {
+    return {
       accounted: c.balanced ?? false,
       unaccounted: !c.balanced,
       'month-end': true,
-    });
+    };
+  }
 
+  private renderMonthCells(
+    cells: readonly GqlTableCell[] | null | undefined,
+    rowId: string,
+    isSummary: boolean,
+    isExternal: boolean
+  ) {
+    return (cells ?? []).map((c: GqlTableCell) => {
+      if (!c || c.isClosed) {
+        return html`<td
+          colspan="4"
+          class="closed month-end"
+          title=${c?.month ? `Account is closed in ${c.month}` : 'Account is closed'}
+        ></td>`;
+      }
+      return html`
+        <td
+          @click="${(e: MouseEvent) => this.onAddSubCellClick(e, rowId, c.month, isSummary)}"
+          class="add_sub"
+          title="${this.addSubTooltip(c)}"
+        >
+          ${currency(c.addSub)}
+        </td>
+        <td
+          @click="${(e: MouseEvent) => this.onCellClick(e, rowId, c.month, isSummary)}"
+          class="${classMap(this.balanceCellClasses(c, isSummary, isExternal))}"
+          title="${this.balanceTooltip(c, isSummary, isExternal)}"
+        >
+          ${!isSummary && c.hasProjectedTransfer
+            ? html`<span class="pending-tx-marker" aria-hidden="true">&#x25F7;</span>`
+            : nothing}${currency(c.balance)}
+        </td>
+        <td class="change">${isSummary ? c.percentChange : (c.percentChange ?? html`&#8734;`)}</td>
+        <td
+          class="${classMap(this.unaccountedClass(c))}"
+          title="${this.unaccountedTooltip(c)}"
+          @click="${() => this.copyToClipBoard(c.unaccounted)}"
+        >
+          ${currency(c.unaccounted)}
+        </td>
+      `;
+    });
+  }
+
+  override render() {
     const ancestorStack: Array<{indent: number; key: string; collapsed: boolean}> = [];
+    const preparedRows = this.rows.map((r, rowIdx) => {
+      const indent = r.indent ?? 0;
+      const rowKey = this.getRowKey(r, rowIdx);
+      while (
+        ancestorStack.length > 0 &&
+        ancestorStack[ancestorStack.length - 1]!.indent >= indent
+      ) {
+        ancestorStack.pop();
+      }
+      const parent = ancestorStack[ancestorStack.length - 1];
+      const ancestorCollapsed = ancestorStack.some((a) => a.collapsed);
+      const isExpanded = r.isTotal ? !this.collapsedIds.has(rowKey) : false;
+      if (r.isTotal) {
+        ancestorStack.push({indent, key: rowKey, collapsed: !isExpanded});
+      }
+      return {row: r, rowIdx, indent, rowKey, parent, ancestorCollapsed, isExpanded};
+    });
 
     return html`
       <table>
@@ -444,128 +495,52 @@ export class SummaryTable extends LitElement {
           </tr>
         </thead>
         <tbody>
-          ${this.rows.map((r, rowIdx) => {
-            const indent = r.indent ?? 0;
-            const rowKey = this.getRowKey(r, rowIdx);
-            while (
-              ancestorStack.length > 0 &&
-              ancestorStack[ancestorStack.length - 1]!.indent >= indent
-            ) {
-              ancestorStack.pop();
-            }
-            const parent = ancestorStack[ancestorStack.length - 1];
-            const ancestorCollapsed = ancestorStack.some((a) => a.collapsed);
+          ${repeat(
+            preparedRows,
+            (item) => `${item.rowKey}:${item.rowIdx}`,
+            ({row: r, rowIdx, indent, rowKey, parent, ancestorCollapsed, isExpanded}) => {
+              const indentPrefix = indent > 0 ? '\u00A0'.repeat(indent) : '';
 
-            if (r.isSpace) {
-              return html`<tr id="row-${rowIdx}" ?hidden=${ancestorCollapsed}>
-                <td class="account_type">${r.title}</td>
-                ${this.months.map(
-                  () => html`<td colspan="4" class="month-end"></td>`
-                )}
-              </tr>`;
-            } else if (r.isTotal) {
-              const isExpanded = !this.collapsedIds.has(rowKey);
-              ancestorStack.push({indent, key: rowKey, collapsed: !isExpanded});
-              return html`<tr id="row-${rowIdx}" class="total-row" ?hidden=${ancestorCollapsed}>
-                <td>
-                  <expand-button
-                    .expanded="${isExpanded}"
-                    @toggle="${(e: CustomEvent) => this.toggleRow(rowKey, e.detail.expanded)}"
-                  ></expand-button>
-                  ${Array(indent)
-                    .fill(0)
-                    .map((_) => html`&nbsp;`)}<b>${r.title}</b>
-                </td>
-                ${(r.cells ?? []).map((c: GqlTableCell) => {
-                  if (!c || c.isClosed) {
-                    return html`<td
-                      colspan="4"
-                      class="closed month-end"
-                      title=${c?.month ? `Account is closed in ${c.month}` : 'Account is closed'}
-                    ></td>`;
-                  }
-                  return html`
-                    <td
-                      @click="${(e: MouseEvent) =>
-                        this.onAddSubCellClick(e, r.id ?? r.account?.name ?? r.title, c.month, true)}"
-                      class="add_sub"
-                      title="${this.addSubTooltip(c)}"
-                    >
-                      ${currency(c.addSub)}
-                    </td>
-                    <td
-                      @click="${(e: MouseEvent) =>
-                        this.onCellClick(e, r.id ?? r.account?.name ?? r.title, c.month, true)}"
-                      class="${classMap(this.balanceCellClasses(c, true))}"
-                      title="${this.balanceTooltip(c, true)}"
-                    >
-                      ${currency(c.balance)}
-                    </td>
-                    <td class="change">${c.percentChange}</td>
-                    <td
-                      class="${classMap(unaccountedClass(c))}"
-                      title="${this.unaccountedTooltip(c)}"
-                      @click="${() => this.copyToClipBoard(c.unaccounted)}"
-                    >
-                      ${currency(c.unaccounted)}
-                    </td>
-                  `;
-                })}
-              </tr>`;
-            } else if (r.isNormal) {
-              const account = r.account!;
-              const hiddenByInactive = r.isInactive && !(parent && this.expandedIds.has(parent.key));
-              const isHidden = ancestorCollapsed || hiddenByInactive;
-              return html`<tr id="row-${rowIdx}" class="normal-row" ?hidden=${isHidden}>
-                <td
-                  id="${account.name}"
-                  @click="${(e: MouseEvent) => this.onTitleCellClick(e, r.id, r.account)}"
-                >
-                  ${Array(indent)
-                    .fill(0)
-                    .map((_) => html`&nbsp;`)}
-                  ${account.url
-                    ? html`<a href="${account.url}" target="_blank">${account.name}</a>`
-                    : account.name}
-                </td>
-                ${(r.cells ?? []).map((c) => {
-                  if (!c || c.isClosed) {
-                    return html`<td
-                      colspan="4"
-                      class="closed month-end"
-                      title=${c?.month ? `Account is closed in ${c.month}` : 'Account is closed'}
-                    ></td>`;
-                  }
-                  return html`<td
-                      @click="${(e: MouseEvent) => this.onAddSubCellClick(e, r.id ?? r.title, c.month, false)}"
-                      class="add_sub"
-                      title="${this.addSubTooltip(c)}"
-                    >
-                      ${currency(c.addSub)}
-                    </td>
-                    <td
-                      @click="${(e: MouseEvent) => this.onCellClick(e, r.id ?? r.title, c.month, false)}"
-                      class="${classMap(this.balanceCellClasses(c, false, Boolean(account.external)))}"
-                      title="${this.balanceTooltip(c, false, Boolean(account.external))}"
-                    >
-                      ${c.hasProjectedTransfer
-                        ? html`<span class="pending-tx-marker" aria-hidden="true">&#x25F7;</span>`
-                        : nothing}${currency(c.balance)}
-                    </td>
-                    <td class="change">${c.percentChange ?? html`&#8734;`}</td>
-                    <td
-                      class="${classMap(unaccountedClass(c))}"
-                      title="${this.unaccountedTooltip(c)}"
-                      @click="${() => this.copyToClipBoard(c.unaccounted)}"
-                    >
-                      ${currency(c.unaccounted)}
-                    </td>`;
-                })}
-              </tr>`;
-            } else {
-              return nothing;
+              if (r.isSpace) {
+                return html`<tr id="row-${rowIdx}" ?hidden=${ancestorCollapsed}>
+                  <td class="account_type">${r.title}</td>
+                  ${this.months.map(() => html`<td colspan="4" class="month-end"></td>`)}
+                </tr>`;
+              } else if (r.isTotal) {
+                const rowId = r.id ?? r.account?.name ?? r.title;
+                return html`<tr id="row-${rowIdx}" class="total-row" ?hidden=${ancestorCollapsed}>
+                  <td>
+                    <expand-button
+                      .expanded="${isExpanded}"
+                      @toggle="${(e: CustomEvent) => this.toggleRow(rowKey, e.detail.expanded)}"
+                    ></expand-button>
+                    ${indentPrefix}<b>${r.title}</b>
+                  </td>
+                  ${this.renderMonthCells(r.cells, rowId, true, false)}
+                </tr>`;
+              } else if (r.isNormal) {
+                const account = r.account!;
+                const hiddenByInactive =
+                  r.isInactive && !(parent && this.expandedIds.has(parent.key));
+                const isHidden = ancestorCollapsed || hiddenByInactive;
+                const rowId = r.id ?? r.title;
+                return html`<tr id="row-${rowIdx}" class="normal-row" ?hidden=${isHidden}>
+                  <td
+                    id="${account.name}"
+                    @click="${(e: MouseEvent) => this.onTitleCellClick(e, r.id, r.account)}"
+                  >
+                    ${indentPrefix}
+                    ${account.url
+                      ? html`<a href="${account.url}" target="_blank">${account.name}</a>`
+                      : account.name}
+                  </td>
+                  ${this.renderMonthCells(r.cells, rowId, false, Boolean(account.external))}
+                </tr>`;
+              } else {
+                return nothing;
+              }
             }
-          })}
+          )}
         </tbody>
       </table>
     `;

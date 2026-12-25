@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from 'lit';
+import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import * as d3 from 'd3';
 import { currency } from '../format';
@@ -6,6 +6,7 @@ import { type GqlMonthTransferSummary } from '../gql_types';
 import { Month } from '../month';
 
 import './period-buttons';
+import {renderTooltipHeader} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
 
 export interface TransfersSummaryMonthRangeChange {
@@ -32,28 +33,24 @@ export class TransfersSummaryTooltip extends LitElement {
   @property({attribute: false})
   accountPath: string = '';
 
-  __months: string[] = [];
-  @property()
-  set months(value: string[]) {
-    const oldValue = this.__months;
-    this.__months = value;
-    this.requestUpdate('months', oldValue);
-  }
-  get months() {
-    return this.__months;
-  }
+  @property({attribute: false})
+  months: string[] = [];
 
+  @property({attribute: false})
+  monthlyData: GqlMonthTransferSummary[] = [];
 
-  private __monthlyData: GqlMonthTransferSummary[] = [];
-
-  @property()
-  set monthlyData(value: GqlMonthTransferSummary[]) {
-    const oldValue = this.__monthlyData;
-    this.__monthlyData = value;
-    this.requestUpdate('monthlyData', oldValue);
-  }
-  get monthlyData() {
-    return this.__monthlyData;
+  protected override updated(changedProperties: PropertyValues) {
+    if (changedProperties.has('months') || changedProperties.has('monthlyData')) {
+      const container = this.shadowRoot?.querySelector('.index-chart');
+      if (container) {
+        const svg = this.renderIndexChart();
+        if (svg !== nothing) {
+          container.replaceChildren(svg);
+        } else {
+          container.replaceChildren();
+        }
+      }
+    }
   }
   
   onCloseButton() {
@@ -237,27 +234,18 @@ export class TransfersSummaryTooltip extends LitElement {
       return nothing;
     }
     return html`
-      <div class="header">
-        <button
-          type="button"
-          class="close-btn"
-          title="Close transfers summary"
-          aria-label="Close"
-          @click="${this.onCloseButton}"
-        >
-          &times;
-        </button>
-        <span class="title">${this.accountPath}</span>
-      </div>
+      ${renderTooltipHeader(
+        this.accountPath,
+        'Close transfers summary',
+        () => this.onCloseButton()
+      )}
       <div class="controls-bar">
         <period-buttons
           .currentMonth=${Month.fromString(this.months[0]!)}
           @button-click=${this.switchView}
         ></period-buttons>
       </div>
-      <div class="index-chart">
-        ${this.renderIndexChart()}
-      </div>
+      <div class="index-chart"></div>
       <table>
         <thead>
           <tr>

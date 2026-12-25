@@ -1,6 +1,7 @@
 import {LitElement, css, html, nothing} from 'lit';
 import {customElement, property} from 'lit/decorators.js';
 import {type GqlAccount} from '../gql_types';
+import {renderTooltipHeader} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
 
 @customElement('account-tooltip')
@@ -20,17 +21,8 @@ export class AccountTooltip extends LitElement {
     `,
   ];
 
-  private __account: GqlAccount | undefined = undefined;
-
   @property({attribute: false})
-  set account(value: GqlAccount | undefined) {
-    const oldValue = this.__account;
-    this.__account = value;
-    this.requestUpdate('account', oldValue);
-  }
-  get account() {
-    return this.__account;
-  }
+  account: GqlAccount | undefined = undefined;
 
   onCloseButton() {
     this.dispatchEvent(new CustomEvent('close'));
@@ -40,18 +32,7 @@ export class AccountTooltip extends LitElement {
       return nothing;
     }
     return html`
-      <div class="header">
-        <button
-          type="button"
-          class="close-btn"
-          title="Close account details"
-          aria-label="Close"
-          @click="${this.onCloseButton}"
-        >
-          &times;
-        </button>
-        <span class="title">${this.account.name}</span>
-      </div>
+      ${renderTooltipHeader(this.account.name, 'Close account details', () => this.onCloseButton())}
       <table>
         <tr>
           <td>Account</td>

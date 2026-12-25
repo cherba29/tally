@@ -1,6 +1,6 @@
-import {LitElement, css, html, nothing, type TemplateResult} from 'lit';
+import {LitElement, css, html, nothing} from 'lit';
 import {classMap, type ClassInfo} from 'lit/directives/class-map.js';
-import {styleMap, type StyleInfo} from 'lit/directives/style-map.js';
+import {styleMap} from 'lit/directives/style-map.js';
 import {customElement, property} from 'lit/decorators.js';
 
 import {
@@ -8,14 +8,19 @@ import {
   dateFormat,
   formatCadence,
   formatOrdinalDay,
-  isProjected,
 } from '../format';
 import {
-  type GqlBalance,
   type GqlRecurringGroup,
   type GqlRecurringTransaction,
 } from '../gql_types';
 import {type RecurringHighlightKey} from '../utils';
+import {
+  balanceProjectedClass,
+  copyAmountToClipboard,
+  renderTooltipHeader,
+  transactionCode,
+  transactionColorStyle,
+} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
 
 @customElement('recurring-tooltip')
@@ -83,17 +88,7 @@ export class RecurringTooltip extends LitElement {
   }
 
   copyToClipBoard(amount: number | null | undefined) {
-    if (amount != null) {
-      const text = (amount / 100.0).toFixed(2);
-      void navigator.clipboard?.writeText(text)?.catch(() => {});
-      this.dispatchEvent(
-        new CustomEvent('copied', {
-          detail: {text},
-          bubbles: true,
-          composed: true,
-        })
-      );
-    }
+    copyAmountToClipboard(this, amount);
   }
 
   private isHighlighted(t: GqlRecurringTransaction): boolean {
@@ -110,39 +105,15 @@ export class RecurringTooltip extends LitElement {
       return nothing;
     }
 
-    const transactionColor = (t: GqlRecurringTransaction): StyleInfo => ({
-      backgroundColor: t.isExpense ? '#caa' : t.isIncome ? '#aca' : null,
-    });
-    const transactionCode = (t: GqlRecurringTransaction): TemplateResult => {
-      if (t.isExpense) return html`E &#x2192;`;
-      if (t.isIncome) return html`I &#x2190;`;
-      if ((t.balance?.amount ?? 0) > 0) return html`T &#x2190;`;
-      return html`T &#x2192;`;
-    };
-    const projectedClass = (b: GqlBalance | null | undefined): ClassInfo => {
-      const projected = isProjected(b);
-      return {
-        projected,
-        confirmed: !projected,
-      };
-    };
-
     const cadenceLabel = formatCadence(this.group.cadence);
 
     return html`
-      <div class="header">
-        <button
-          type="button"
-          class="close-btn"
-          title="Close recurring transactions"
-          aria-label="Close"
-          @click="${this.onCloseButton}"
-        >
-          &times;
-        </button>
-        <span class="title">${this.group.label}</span>
-        <span class="cadence-pill meta-pill">${cadenceLabel} &middot; ${this.group.occurrenceCount}</span>
-      </div>
+      ${renderTooltipHeader(
+        this.group.label,
+        'Close recurring transactions',
+        () => this.onCloseButton(),
+        html`<span class="cadence-pill meta-pill">${cadenceLabel} &middot; ${this.group.occurrenceCount}</span>`
+      )}
       <div class="summary-bar">
         ${this.group.isFixedAmount
           ? html`<span class="summary-item"><b>Fixed:</b> ${currency(this.group.averageAmount)}</span>`
@@ -181,9 +152,9 @@ export class RecurringTooltip extends LitElement {
                   ? html`<span class="other-account-tag">${t.fromAccountName} &#x2192; ${t.toAccountName}</span>`
                   : nothing}
               </td>
-              <td align="middle" style=${styleMap(transactionColor(t))}>${transactionCode(t)}</td>
+              <td align="middle" style=${styleMap(transactionColorStyle(t))}>${transactionCode(t)}</td>
               <td
-                class=${classMap(projectedClass(t.balance))}
+                class=${classMap(balanceProjectedClass(t.balance))}
                 title="Click to copy amount"
                 @click="${() => this.copyToClipBoard(t.balance?.amount)}"
               >

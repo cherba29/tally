@@ -1,10 +1,10 @@
-import {LitElement, css, html, nothing, type TemplateResult} from 'lit';
-import {classMap, type ClassInfo} from 'lit/directives/class-map.js';
-import {styleMap, type StyleInfo} from 'lit/directives/style-map.js';
+import {LitElement, css, html, nothing, type PropertyValues} from 'lit';
+import {classMap} from 'lit/directives/class-map.js';
+import {styleMap} from 'lit/directives/style-map.js';
 import {customElement, property, state} from 'lit/decorators.js';
 
-import {dateFormat, currency, isProjected, formatCadence} from '../format';
-import {type GqlBalance, type GqlStatement, type GqlTransaction} from '../gql_types';
+import {dateFormat, currency, formatCadence} from '../format';
+import {type GqlStatement, type GqlTransaction} from '../gql_types';
 import {type Month} from '../month';
 import {
   DEFAULT_SORT_ORDER,
@@ -12,7 +12,16 @@ import {
   updateSortOrder,
   type SortColumn,
   type SortCriterion,
+  type SortedTransactionRow,
 } from '../statement-sort';
+import {
+  balanceProjectedClass,
+  copyAmountToClipboard,
+  renderSortableHeader,
+  renderTooltipHeader,
+  transactionCode,
+  transactionColorStyle,
+} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
 
 export interface RecurringClickEventData {
@@ -208,33 +217,28 @@ export class BalanceTooltip extends LitElement {
     `,
   ];
 
-  private __month: Month | string = '';
-  private __stmt: GqlStatement | undefined = undefined;
-
   @state()
   private sortOrder: SortCriterion[] = [...DEFAULT_SORT_ORDER];
+
+  private sortedRows: SortedTransactionRow[] = [];
 
   @property({attribute: false})
   accountName: string = '';
 
-  @property()
-  set month(value: Month | string) {
-    const oldValue = this.__month;
-    this.__month = value;
-    this.requestUpdate('month', oldValue);
-  }
-  get month(): Month | string {
-    return this.__month;
-  }
+  @property({attribute: false})
+  month: Month | string = '';
 
-  @property()
-  set stmt(value: GqlStatement | undefined) {
-    const oldValue = this.__stmt;
-    this.__stmt = value;
-    this.requestUpdate('stmt', oldValue);
-  }
-  get stmt() {
-    return this.__stmt;
+  @property({attribute: false})
+  stmt: GqlStatement | undefined = undefined;
+
+  protected override willUpdate(changedProperties: PropertyValues) {
+    if (changedProperties.has('stmt') || changedProperties.has('sortOrder')) {
+      this.sortedRows = sortTransactionsWithRunningBalance(
+        this.stmt?.transactions ?? [],
+        this.stmt?.startBalance,
+        this.sortOrder
+      );
+    }
   }
 
   onCloseButton() {
@@ -250,35 +254,14 @@ export class BalanceTooltip extends LitElement {
     label: string,
     align?: 'left' | 'right'
   ) {
-    const priorityIdx = this.sortOrder.findIndex((c) => c.column === column);
-    const criterion = priorityIdx >= 0 ? this.sortOrder[priorityIdx] : undefined;
-    const ariaSort =
-      priorityIdx === 0 && criterion
-        ? criterion.direction === 'asc'
-          ? 'ascending'
-          : 'descending'
-        : 'none';
-    const arrow = criterion ? (criterion.direction === 'asc' ? '▲' : '▼') : '';
-    const title = criterion
-      ? priorityIdx === 0
-        ? `Sorted by ${label} (${criterion.direction === 'asc' ? 'ascending' : 'descending'}) — click to reverse`
-        : `Secondary sort #${priorityIdx + 1} (${criterion.direction === 'asc' ? 'ascending' : 'descending'}) — click to sort primarily by ${label}`
-      : `Click to sort by ${label}`;
-
-    return html`<th
-      class="sortable"
-      data-sort-col="${column}"
-      align=${align ?? nothing}
-      aria-sort="${ariaSort}"
-      title="${title}"
-      @click=${() => this.onSortColumnClick(column)}
-    >
-      ${label}${criterion && priorityIdx === 0
-        ? html`<span class="sort-indicator primary">${arrow}</span>`
-        : criterion && priorityIdx === 1
-          ? html`<span class="sort-indicator secondary">${arrow}<span class="sort-priority">2</span></span>`
-          : nothing}
-    </th>`;
+    return renderSortableHeader({
+      column,
+      label,
+      plainLabel: label,
+      sortOrder: this.sortOrder,
+      onClick: (col) => this.onSortColumnClick(col),
+      align,
+    });
   }
 
   private onRecurringClick(e: MouseEvent, t: GqlTransaction) {
@@ -320,57 +303,20 @@ export class BalanceTooltip extends LitElement {
   }
 
   copyToClipBoard(amount: number | null | undefined) {
-    if (amount != null || amount != undefined) {
-      const text = (amount / 100.0).toFixed(2);
-      void navigator.clipboard?.writeText(text)?.catch(() => {});
-      this.dispatchEvent(
-        new CustomEvent('copied', {
-          detail: {text},
-          bubbles: true,
-          composed: true,
-        })
-      );
-    }
+    copyAmountToClipboard(this, amount);
   }
 
   override render() {
-    const transactionColor = (t: GqlTransaction | undefined | null): StyleInfo => ({
-      backgroundColor: t?.isExpense ? '#caa' : t?.isIncome ? '#aca' : null,
-    });
-    const transactionCode = (t: GqlTransaction | undefined | null): TemplateResult => {
-      if (t?.isExpense) return html`E &#x2192;`;
-      if (t?.isIncome) return html`I &#x2190;`;
-      if ((t?.balance?.amount ?? 0) > 0) return html`T &#x2190;`;
-      return html`T &#x2192;`;
-    };
-    const projectedClass = (b: GqlBalance | null | undefined): ClassInfo => {
-      const projected = isProjected(b);
-      return {
-        projected,
-        confirmed: !projected,
-      };
-    };
     const unaccountedValue = Number(this.stmt?.unaccounted ?? 0);
     const hasUnaccounted = !Number.isNaN(unaccountedValue) && unaccountedValue !== 0;
-    const sortedRows = sortTransactionsWithRunningBalance(
-      this.stmt?.transactions ?? [],
-      this.stmt?.startBalance,
-      this.sortOrder
-    );
+    const sortedRows = this.sortedRows;
     return html`
-      <div class="header">
-        <button
-          type="button"
-          class="close-btn"
-          title="Close statement"
-          aria-label="Close"
-          @click="${this.onCloseButton}"
-        >
-          &times;
-        </button>
-        <span class="title">${this.accountName}</span>
-        <span class="meta-pill">${this.month}</span>
-      </div>
+      ${renderTooltipHeader(
+        this.accountName,
+        'Close statement',
+        () => this.onCloseButton(),
+        html`<span class="meta-pill">${this.month}</span>`
+      )}
       <div class="summary-box">
         <div class="breakdown-grid">
           <div class="equations">
@@ -464,10 +410,10 @@ export class BalanceTooltip extends LitElement {
                 <td class="nowrap">${t?.toAccountName}</td>
                 <td class="desc-col">${t?.description}</td>
                 <td align="middle" class="nowrap">${this.recurringBadge(t)}</td>
-                <td align="middle" class="nowrap" style=${styleMap(transactionColor(t))}>
+                <td align="middle" class="nowrap" style=${styleMap(transactionColorStyle(t))}>
                   ${transactionCode(t)}
                 </td>
-                <td class=${classMap({...projectedClass(t?.balance), nowrap: true})} style="min-width:45px">
+                <td class=${classMap({...balanceProjectedClass(t?.balance), nowrap: true})} style="min-width:45px">
                   ${currency(t?.balance?.amount)}
                 </td>
                 <td align="middle" class="nowrap" style="min-width:60px">${dateFormat(t?.balance?.date)}</td>

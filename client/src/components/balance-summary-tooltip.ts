@@ -1,9 +1,9 @@
-import {LitElement, css, html, nothing, type TemplateResult} from 'lit';
+import {LitElement, css, html, nothing, type PropertyValues, type TemplateResult} from 'lit';
 import {customElement, property, state} from 'lit/decorators.js';
 import {type StatementEntry} from '../utils';
-import {dateFormat, currency, isProjected} from '../format';
-import {classMap, type ClassInfo} from 'lit/directives/class-map.js';
-import {type GqlBalance, type GqlSummaryStatement} from '../gql_types';
+import {dateFormat, currency} from '../format';
+import {classMap} from 'lit/directives/class-map.js';
+import {type GqlSummaryStatement} from '../gql_types';
 import {Month} from '../month';
 import {
   sortSummaryEntries,
@@ -13,6 +13,11 @@ import {
 } from '../summary-sort';
 
 import './period-buttons';
+import {
+  balanceProjectedClass,
+  renderSortableHeader,
+  renderTooltipHeader,
+} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
 
 export interface MonthRangeChange {
@@ -39,55 +44,30 @@ export class BalanceSummaryTooltip extends LitElement {
     `,
   ];
 
-  private __startMonth: Month | undefined = undefined;
-  private __endMonth!: Month;
-  private __statementEntries: StatementEntry[] = [];
-  private __summary: GqlSummaryStatement | undefined = undefined;
-
   @state()
   private sortOrder: SummarySortCriterion[] = [];
+
+  private sortedEntries: StatementEntry[] = [];
 
   @property({attribute: false})
   accountName: string = '';
 
-  @property()
-  set startMonth(value: Month | undefined) {
-    const oldValue = this.__startMonth;
-    this.__startMonth = value;
-    this.requestUpdate('startMonth', oldValue);
-  }
-  get startMonth(): Month | undefined {
-    return this.__startMonth;
-  }
+  @property({attribute: false})
+  startMonth: Month | undefined = undefined;
 
-  @property()
-  set endMonth(value: Month) {
-    const oldValue = this.__endMonth;
-    this.__endMonth = value;
-    this.requestUpdate('endMonth', oldValue);
-  }
-  get endMonth() {
-    return this.__endMonth;
-  }
+  @property({attribute: false})
+  endMonth!: Month;
 
-  @property()
-  set statementEntries(value: StatementEntry[]) {
-    const oldValue = this.__statementEntries;
-    this.__statementEntries = value;
-    this.requestUpdate('statementEntries', oldValue);
-  }
-  get statementEntries() {
-    return this.__statementEntries;
-  }
+  @property({attribute: false})
+  statementEntries: StatementEntry[] = [];
 
-  @property()
-  set summary(value: GqlSummaryStatement | undefined) {
-    const oldValue = this.__summary;
-    this.__summary = value;
-    this.requestUpdate('summary', oldValue);
-  }
-  get summary() {
-    return this.__summary;
+  @property({attribute: false})
+  summary: GqlSummaryStatement | undefined = undefined;
+
+  protected override willUpdate(changedProperties: PropertyValues) {
+    if (changedProperties.has('statementEntries') || changedProperties.has('sortOrder')) {
+      this.sortedEntries = sortSummaryEntries(this.statementEntries, this.sortOrder);
+    }
   }
 
   switchView(e: CustomEvent) {
@@ -116,64 +96,30 @@ export class BalanceSummaryTooltip extends LitElement {
     plainLabel: string,
     minWidth: string
   ) {
-    const priorityIdx = this.sortOrder.findIndex((c) => c.column === column);
-    const criterion = priorityIdx >= 0 ? this.sortOrder[priorityIdx] : undefined;
-    const ariaSort =
-      priorityIdx === 0 && criterion
-        ? criterion.direction === 'asc'
-          ? 'ascending'
-          : 'descending'
-        : 'none';
-    const arrow = criterion ? (criterion.direction === 'asc' ? '▲' : '▼') : '';
-    const title = criterion
-      ? priorityIdx === 0
-        ? `Sorted by ${plainLabel} (${criterion.direction === 'asc' ? 'ascending' : 'descending'}) — click to reverse`
-        : `Secondary sort #${priorityIdx + 1} (${criterion.direction === 'asc' ? 'ascending' : 'descending'}) — click to sort primarily by ${plainLabel}`
-      : `Click to sort by ${plainLabel}`;
-
-    return html`<th
-      class="sortable"
-      data-sort-col="${column}"
-      style="min-width:${minWidth}"
-      aria-sort="${ariaSort}"
-      title="${title}"
-      @click=${() => this.onSortColumnClick(column)}
-    >
-      ${label}${criterion && priorityIdx === 0
-        ? html`<span class="sort-indicator primary">${arrow}</span>`
-        : criterion && priorityIdx === 1
-          ? html`<span class="sort-indicator secondary">${arrow}<span class="sort-priority">2</span></span>`
-          : nothing}
-    </th>`;
+    return renderSortableHeader({
+      column,
+      label,
+      plainLabel,
+      sortOrder: this.sortOrder,
+      onClick: (col) => this.onSortColumnClick(col),
+      minWidth,
+    });
   }
 
   override render() {
-    const projectedClass = (b: GqlBalance | undefined | null): ClassInfo => {
-      const projected = isProjected(b);
-      return {
-        projected,
-        confirmed: !projected,
-      };
-    };
-    const sortedEntries = sortSummaryEntries(this.statementEntries, this.sortOrder);
+    const sortedEntries = this.sortedEntries;
+    const rangePill = html`<span class="meta-pill">${this.startMonth
+      ? html`${this.startMonth} &ndash; ${this.endMonth}`
+      : this.endMonth
+        ? html`All &ndash; ${this.endMonth}`
+        : html`&ndash;`}</span>`;
     return html`
-      <div class="header">
-        <button
-          type="button"
-          class="close-btn"
-          title="Close summary"
-          aria-label="Close"
-          @click="${this.onCloseButton}"
-        >
-          &times;
-        </button>
-        <span class="title">${this.accountName}</span>
-        <span class="meta-pill">${this.startMonth
-          ? html`${this.startMonth} &ndash; ${this.endMonth}`
-          : this.endMonth
-            ? html`All &ndash; ${this.endMonth}`
-            : html`&ndash;`}</span>
-      </div>
+      ${renderTooltipHeader(
+        this.accountName,
+        'Close summary',
+        () => this.onCloseButton(),
+        rangePill
+      )}
       <div class="controls-bar">
         <period-buttons .currentMonth=${this.endMonth} @button-click=${this.switchView}></period-buttons>
       </div>
@@ -208,11 +154,11 @@ export class BalanceSummaryTooltip extends LitElement {
               html`<tr class="highlight">
                 <td>${index + 1} ${e.name.split('/').pop()}</td>
                 <td align="middle">${dateFormat(e.stmt.startBalance?.date)}</td>
-                <td class=${classMap(projectedClass(e.stmt.startBalance))}>
+                <td class=${classMap(balanceProjectedClass(e.stmt.startBalance))}>
                   ${currency(e.stmt.startBalance?.amount)}
                 </td>
                 <td align="middle">${dateFormat(e.stmt.endBalance?.date)}</td>
-                <td class=${classMap(projectedClass(e.stmt.endBalance))}>
+                <td class=${classMap(balanceProjectedClass(e.stmt.endBalance))}>
                   ${currency(e.stmt.endBalance?.amount)}
                 </td>
                 <td align="right">${currency(e.stmt.change)}</td>
@@ -230,11 +176,11 @@ export class BalanceSummaryTooltip extends LitElement {
           <tr class="total-row">
             <td><b>Total</b></td>
             <td align="middle">${dateFormat(this.summary?.startBalance?.date)}</td>
-            <td class=${classMap(projectedClass(this.summary?.startBalance))}>
+            <td class=${classMap(balanceProjectedClass(this.summary?.startBalance))}>
               ${currency(this.summary?.startBalance?.amount)}
             </td>
             <td align="middle">${dateFormat(this.summary?.endBalance?.date)}</td>
-            <td class=${classMap(projectedClass(this.summary?.endBalance))}>
+            <td class=${classMap(balanceProjectedClass(this.summary?.endBalance))}>
               ${currency(this.summary?.endBalance?.amount)}
             </td>
             <td align="right">${currency(this.summary?.change)}</td>

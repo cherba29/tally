@@ -4,7 +4,6 @@ import {
   type GqlRecurringGroup,
   type GqlStatement,
   type GqlSummaryStatement,
-  type GqlTableRow,
 } from './gql_types';
 import {Month} from './month';
 
@@ -53,7 +52,3 @@ export interface HeadingPopupData {
 }
 
 export type PopupData = PopupMonthSummaryData | PopupTransferSummaryData | PopupMonthData | HeadingPopupData;
-
-export type Rows = {
-  [owner: string]: GqlTableRow[];
-};

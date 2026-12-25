@@ -6,6 +6,17 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    optimizeDeps: {
+      include: [
+        'lit',
+        'lit/decorators.js',
+        'lit/directives/class-map.js',
+        'lit/directives/keyed.js',
+        'lit/directives/repeat.js',
+        'lit/directives/style-map.js',
+        'd3',
+      ],
+    },
     test: {
       globals: true,
       include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],

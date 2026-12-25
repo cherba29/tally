@@ -1,6 +1,13 @@
 import {LitElement, css, html, nothing, type PropertyValues} from 'lit';
 import {customElement, state} from 'lit/decorators.js';
-import {BackendClient, type ConnectionState} from '../api';
+import {keyed} from 'lit/directives/keyed.js';
+import {styleMap, type StyleInfo} from 'lit/directives/style-map.js';
+import {BackendClient} from '../api';
+import {LiveUpdatesController} from '../controllers/live-updates-controller';
+import {PopupController} from '../controllers/popup-controller';
+import {type GqlTableRow} from '../gql_types';
+import {Month} from '../month';
+import {type PopupAnchor} from '../popup-position';
 import {
   type HeadingPopupData,
   type PopupData,
@@ -8,25 +15,20 @@ import {
   type PopupMonthSummaryData,
   type PopupTransferSummaryData,
   type RecurringHighlightKey,
-  type Rows,
   type SecondaryPopupData,
 } from '../utils';
-import {computePopupPosition, type PopupAnchor} from '../popup-position';
-import {styleMap, type StyleInfo} from 'lit/directives/style-map.js';
 
 import './account-tooltip';
 import './balance-tooltip';
 import './balance-summary-tooltip';
 import './recurring-tooltip';
 import './summary-table';
-import './transfers-summary-tooltip';
 
-import {type RecurringClickEventData} from './balance-tooltip';
 import {type MonthRangeChange} from './balance-summary-tooltip';
-import {type TransfersSummaryMonthRangeChange} from './transfers-summary-tooltip';
+import {type RecurringClickEventData} from './balance-tooltip';
 import {type CellClickEventData} from './summary-table';
-import {type GqlTableRow} from '../gql_types';
-import {Month} from '../month';
+import {defaultMonthRange, renderOwnerTabs, renderToolbar} from './tally-toolbar';
+import type {TransfersSummaryMonthRangeChange} from './transfers-summary-tooltip';
 
 type ActivePopupRequest =
   | {type: 'summary'; accountName: string; startMonth: Month | undefined; endMonth: Month}
@@ -49,6 +51,14 @@ type ActiveSecondaryPopupRequest = {
 export class TallyApp extends LitElement {
   static override styles = css`
     :host {
+      --tally-surface: #f6f8fa;
+      --tally-surface-hover: #eaeef2;
+      --tally-border: #d0d7de;
+      --tally-border-strong: #8c959f;
+      --tally-text: #1f2328;
+      --tally-muted: #57606a;
+      --tally-accent: #1f6feb;
+      --tally-popup-bg: #fffef0;
       display: block;
       font-family: Arial, Helvetica, sans-serif;
     }
@@ -61,8 +71,8 @@ export class TallyApp extends LitElement {
       align-items: center;
       gap: 8px;
       padding: 6px 8px;
-      background-color: #f6f8fa;
-      border-bottom: 1px solid #d0d7de;
+      background-color: var(--tally-surface);
+      border-bottom: 1px solid var(--tally-border);
       font-size: 12px;
     }
     .control-group {
@@ -71,7 +81,7 @@ export class TallyApp extends LitElement {
       gap: 2px;
     }
     .group-label {
-      color: #57606a;
+      color: var(--tally-muted);
       font-weight: 600;
       margin-right: 3px;
     }
@@ -91,7 +101,7 @@ export class TallyApp extends LitElement {
       cursor: pointer;
     }
     .toolbar button:hover {
-      background-color: #eaeef2;
+      background-color: var(--tally-surface-hover);
     }
     .live-status {
       display: inline-flex;
@@ -100,10 +110,10 @@ export class TallyApp extends LitElement {
       margin-left: auto;
       padding: 2px 8px;
       border-radius: 999px;
-      border: 1px solid #d0d7de;
+      border: 1px solid var(--tally-border);
       background-color: #fff;
       font-size: 11px;
-      color: #57606a;
+      color: var(--tally-muted);
       white-space: nowrap;
     }
     .status-dot {
@@ -130,27 +140,27 @@ export class TallyApp extends LitElement {
       flex-wrap: wrap;
       gap: 4px;
       padding: 6px 8px 0;
-      border-bottom: 1px solid #d0d7de;
+      border-bottom: 1px solid var(--tally-border);
       background-color: #fff;
     }
     .owner-tab {
       padding: 4px 10px;
       font-size: 12px;
-      border: 1px solid #d0d7de;
+      border: 1px solid var(--tally-border);
       border-bottom: none;
       border-radius: 4px 4px 0 0;
-      background-color: #f6f8fa;
-      color: #57606a;
+      background-color: var(--tally-surface);
+      color: var(--tally-muted);
       cursor: pointer;
     }
     .owner-tab:hover {
-      background-color: #eaeef2;
+      background-color: var(--tally-surface-hover);
     }
     .owner-tab.active {
       background-color: #fff;
-      color: #1f2328;
+      color: var(--tally-text);
       font-weight: 700;
-      border-color: #8c959f;
+      border-color: var(--tally-border-strong);
       margin-bottom: -1px;
       padding-bottom: 5px;
     }
@@ -165,12 +175,13 @@ export class TallyApp extends LitElement {
       margin: 0;
       white-space: pre-wrap;
     }
-    .toolTip {
+    .toolTip,
+    .secondary-toolTip {
       position: fixed;
       z-index: 30;
       padding: 6px;
-      border: 1px solid #1f6feb;
-      background-color: #fffef0;
+      border: 1px solid var(--tally-accent);
+      background-color: var(--tally-popup-bg);
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
       max-width: calc(100vw - 16px);
       max-height: calc(100vh - 16px);
@@ -182,20 +193,7 @@ export class TallyApp extends LitElement {
         sans-serif;
     }
     .secondary-toolTip {
-      position: fixed;
       z-index: 35;
-      padding: 6px;
-      border: 1px solid #1f6feb;
-      background-color: #fffef0;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
-      max-width: calc(100vw - 16px);
-      max-height: calc(100vh - 16px);
-      overflow: auto;
-      box-sizing: border-box;
-      font:
-        10px/12px Arial,
-        Helvetica,
-        sans-serif;
     }
     .toast {
       position: fixed;
@@ -204,7 +202,7 @@ export class TallyApp extends LitElement {
       z-index: 40;
       padding: 6px 12px;
       border-radius: 4px;
-      background-color: #1f2328;
+      background-color: var(--tally-text);
       color: #fff;
       font-size: 12px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
@@ -219,34 +217,43 @@ export class TallyApp extends LitElement {
   `;
 
   backendClient = new BackendClient();
-  private unsubscribeUpdates?: () => void;
   private activePopup: ActivePopupRequest | undefined = undefined;
   private popupRequestId = 0;
-  private popupAnchor: PopupAnchor = {left: 0, right: 0, top: 0, bottom: 0};
-  private popupPositionToken = 0;
-  private popupResizeObserver?: ResizeObserver;
   private lastCellClickEvent?: MouseEvent;
   private activeSecondaryPopup: ActiveSecondaryPopupRequest | undefined = undefined;
   private secondaryPopupRequestId = 0;
-  private secondaryPopupAnchor: PopupAnchor = {left: 0, right: 0, top: 0, bottom: 0};
-  private secondaryPopupPositionToken = 0;
-  private secondaryPopupResizeObserver?: ResizeObserver;
   private lastRecurringClickEvent?: MouseEvent;
   private toastTimeout?: ReturnType<typeof setTimeout>;
 
+  private readonly primaryPopupController = new PopupController(this, {
+    selector: '.toolTip',
+    isOpen: () => this.popupData !== undefined,
+  });
+
+  private readonly secondaryPopupController = new PopupController(this, {
+    selector: '.secondary-toolTip',
+    positionOptions: {preferSide: true},
+    isOpen: () => this.secondaryPopupData !== undefined,
+  });
+
+  private readonly liveUpdates = new LiveUpdatesController(this, {
+    getClient: () => this.backendClient,
+    onReload: () => this.reloadTable(),
+  });
+
   // Rendered reactive state.
-  @state() private startMonth: Month = Month.fromDate(new Date()).previous(12);
-  @state() private endMonth: Month = Month.fromDate(new Date()).next(2);
+  @state() private startMonth: Month = defaultMonthRange().startMonth;
+  @state() private endMonth: Month = defaultMonthRange().endMonth;
   @state() private errorMessage: string = '';
   @state() private toastMessage: string = '';
   @state() private months: string[] = [];
   @state() private monthCompleteness: number[] = [];
-  @state() private rows: Rows = {};
+  @state() private rows: GqlTableRow[] = [];
+  @state() private hasLoadedTable = false;
   @state() private popupData: PopupData | undefined = undefined;
   @state() private secondaryPopupData: SecondaryPopupData | undefined = undefined;
   @state() private currentOwner: string | undefined = undefined;
   @state() private owners: string[] = [];
-  @state() private connectionState: ConnectionState = 'disconnected';
   @state() private lastReloadAt: Date | undefined = undefined;
 
   private readonly handleKeyDown = (e: KeyboardEvent) => {
@@ -280,41 +287,20 @@ export class TallyApp extends LitElement {
     this.closePopup();
   };
 
-  private readonly handleWindowResize = () => {
-    if (this.popupData) {
-      this.applyPopupPosition();
-    }
-    if (this.secondaryPopupData) {
-      this.applySecondaryPopupPosition();
-    }
-  };
-
   override connectedCallback() {
     super.connectedCallback();
-    this.startMonth = Month.fromDate(new Date()).previous(12);
-    this.endMonth = Month.fromDate(new Date()).next(2);
+    const range = defaultMonthRange();
+    this.startMonth = range.startMonth;
+    this.endMonth = range.endMonth;
     this.reloadTable();
-    this.unsubscribeUpdates = this.backendClient.subscribeToUpdates(
-      () => this.reloadTable(),
-      (state) => {
-        this.connectionState = state;
-      }
-    );
     window.addEventListener('keydown', this.handleKeyDown);
-    window.addEventListener('resize', this.handleWindowResize);
     document.addEventListener('click', this.handleDocumentClick);
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.unsubscribeUpdates?.();
     window.removeEventListener('keydown', this.handleKeyDown);
-    window.removeEventListener('resize', this.handleWindowResize);
     document.removeEventListener('click', this.handleDocumentClick);
-    this.popupResizeObserver?.disconnect();
-    this.popupResizeObserver = undefined;
-    this.secondaryPopupResizeObserver?.disconnect();
-    this.secondaryPopupResizeObserver = undefined;
     if (this.toastTimeout) {
       clearTimeout(this.toastTimeout);
       this.toastTimeout = undefined;
@@ -322,34 +308,16 @@ export class TallyApp extends LitElement {
   }
 
   override firstUpdated() {
-    if (typeof ResizeObserver !== 'undefined') {
-      const tipEl = this.shadowRoot?.querySelector<HTMLElement>('.toolTip');
-      if (tipEl) {
-        this.popupResizeObserver = new ResizeObserver(() => {
-          if (this.popupData) {
-            this.applyPopupPosition();
-          }
-        });
-        this.popupResizeObserver.observe(tipEl);
-      }
-      const secondaryTipEl = this.shadowRoot?.querySelector<HTMLElement>('.secondary-toolTip');
-      if (secondaryTipEl) {
-        this.secondaryPopupResizeObserver = new ResizeObserver(() => {
-          if (this.secondaryPopupData) {
-            this.applySecondaryPopupPosition();
-          }
-        });
-        this.secondaryPopupResizeObserver.observe(secondaryTipEl);
-      }
-    }
+    this.primaryPopupController.observe();
+    this.secondaryPopupController.observe();
   }
 
   override updated(changedProperties: PropertyValues) {
     if (changedProperties.has('popupData') && this.popupData) {
-      void this.positionPopupAfterChildRender();
+      void this.primaryPopupController.positionAfterChildRender();
     }
     if (changedProperties.has('secondaryPopupData') && this.secondaryPopupData) {
-      void this.positionSecondaryPopupAfterChildRender();
+      void this.secondaryPopupController.positionAfterChildRender();
     }
   }
 
@@ -357,8 +325,10 @@ export class TallyApp extends LitElement {
     const rect =
       detail.anchorRect && (detail.anchorRect.width > 0 || detail.anchorRect.height > 0)
         ? detail.anchorRect
-        : ((detail.mouseEvent.target as HTMLElement | null)?.closest?.('td') ??
-            (detail.mouseEvent.target as HTMLElement | null))?.getBoundingClientRect?.();
+        : (
+            (detail.mouseEvent.target as HTMLElement | null)?.closest?.('td') ??
+            (detail.mouseEvent.target as HTMLElement | null)
+          )?.getBoundingClientRect?.();
     if (rect && (rect.width > 0 || rect.height > 0)) {
       return {
         left: rect.left,
@@ -372,82 +342,6 @@ export class TallyApp extends LitElement {
     return {left: x, right: x, top: y, bottom: y};
   }
 
-  private async positionPopupAfterChildRender() {
-    const token = ++this.popupPositionToken;
-    const tipEl = this.shadowRoot?.querySelector<HTMLElement>('.toolTip');
-    if (!tipEl) return;
-
-    // Hide briefly while nested Lit tooltip finishes rendering so we measure its real size
-    // and never flash an unclamped/misplaced frame.
-    tipEl.style.visibility = 'hidden';
-
-    const childTooltip = tipEl.firstElementChild as (LitElement & {updateComplete?: Promise<unknown>}) | null;
-    if (childTooltip?.updateComplete) {
-      await childTooltip.updateComplete;
-    }
-    if (token !== this.popupPositionToken || !this.popupData) {
-      return;
-    }
-    this.applyPopupPosition();
-    tipEl.style.visibility = 'visible';
-  }
-
-  private applyPopupPosition() {
-    const tipEl = this.shadowRoot?.querySelector<HTMLElement>('.toolTip');
-    if (!tipEl || !this.popupData) return;
-
-    // Reset offset before measuring so auto-width tables are not squeezed by a previous right-side position.
-    tipEl.style.left = '0px';
-    tipEl.style.top = '0px';
-    const rect = tipEl.getBoundingClientRect();
-    const {left, top} = computePopupPosition(
-      this.popupAnchor,
-      {width: rect.width, height: rect.height},
-      {width: window.innerWidth, height: window.innerHeight}
-    );
-
-    tipEl.style.left = `${left}px`;
-    tipEl.style.top = `${top}px`;
-  }
-
-  private async positionSecondaryPopupAfterChildRender() {
-    const token = ++this.secondaryPopupPositionToken;
-    const tipEl = this.shadowRoot?.querySelector<HTMLElement>('.secondary-toolTip');
-    if (!tipEl) return;
-
-    tipEl.style.visibility = 'hidden';
-
-    const childTooltip = tipEl.firstElementChild as
-      | (LitElement & {updateComplete?: Promise<unknown>})
-      | null;
-    if (childTooltip?.updateComplete) {
-      await childTooltip.updateComplete;
-    }
-    if (token !== this.secondaryPopupPositionToken || !this.secondaryPopupData) {
-      return;
-    }
-    this.applySecondaryPopupPosition();
-    tipEl.style.visibility = 'visible';
-  }
-
-  private applySecondaryPopupPosition() {
-    const tipEl = this.shadowRoot?.querySelector<HTMLElement>('.secondary-toolTip');
-    if (!tipEl || !this.secondaryPopupData) return;
-
-    tipEl.style.left = '0px';
-    tipEl.style.top = '0px';
-    const rect = tipEl.getBoundingClientRect();
-    const {left, top} = computePopupPosition(
-      this.secondaryPopupAnchor,
-      {width: rect.width, height: rect.height},
-      {width: window.innerWidth, height: window.innerHeight},
-      {preferSide: true}
-    );
-
-    tipEl.style.left = `${left}px`;
-    tipEl.style.top = `${top}px`;
-  }
-
   private onCopied(e: CustomEvent<{text: string}>) {
     this.toastMessage = `Copied ${e.detail.text} to clipboard`;
     if (this.toastTimeout) {
@@ -459,22 +353,6 @@ export class TallyApp extends LitElement {
     }, 2000);
   }
 
-  private formatReloadTime(date: Date): string {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-  }
-
-  private connectionStatusLabel(): string {
-    switch (this.connectionState) {
-      case 'connected':
-        return 'Live';
-      case 'reconnecting':
-        return 'Reconnecting';
-      case 'disconnected':
-        return 'Disconnected';
-    }
-  }
-
   override render() {
     const popupStyle: StyleInfo = {
       display: this.popupData ? null : 'none',
@@ -482,55 +360,17 @@ export class TallyApp extends LitElement {
     const secondaryPopupStyle: StyleInfo = {
       display: this.secondaryPopupData ? null : 'none',
     };
-    const tabStyle = (owner: string): StyleInfo => ({
-      display: this.currentOwner === owner ? null : 'none',
-    });
-    const statusLabel = this.connectionStatusLabel();
-    const lastReloadTime = this.lastReloadAt ? this.formatReloadTime(this.lastReloadAt) : undefined;
-    const statusTitle = lastReloadTime
-      ? `Live reload: ${this.connectionState} (last updated ${lastReloadTime})`
-      : `Live reload: ${this.connectionState}`;
 
     return html`
-      <header class="toolbar">
-        <span class="control-group" data-group="end">
-          <span class="group-label">End:</span>
-          <button title="Move end month forward 1 year" @click="${() => this.updateRange(0, 12)}">+1y</button>
-          <button title="Move end month forward 1 month" @click="${() => this.updateRange(0, 1)}">+1m</button>
-          <span class="month-label">${this.endMonth}</span>
-          <button title="Move end month back 1 month" @click="${() => this.updateRange(0, -1)}">-1m</button>
-          <button title="Move end month back 1 year" @click="${() => this.updateRange(0, -12)}">-1y</button>
-        </span>
-        <span class="control-group" data-group="start">
-          <span class="group-label">Start:</span>
-          <button title="Move start month forward 1 year" @click="${() => this.updateRange(12, 0)}">+1y</button>
-          <button title="Move start month forward 1 month" @click="${() => this.updateRange(1, 0)}">+1m</button>
-          <span class="month-label">${this.startMonth}</span>
-          <button title="Move start month back 1 month" @click="${() => this.updateRange(-1, 0)}">-1m</button>
-          <button title="Move start month back 1 year" @click="${() => this.updateRange(-12, 0)}">-1y</button>
-        </span>
-        <span class="control-group" data-group="shift">
-          <span class="group-label">Shift:</span>
-          <button title="Shift window forward 1 year" @click="${() => this.updateRange(12, 12)}">+1y</button>
-          <button title="Shift window forward 1 month" @click="${() => this.updateRange(1, 1)}">+1m</button>
-          <button title="Shift window back 1 month" @click="${() => this.updateRange(-1, -1)}">-1m</button>
-          <button title="Shift window back 1 year" @click="${() => this.updateRange(-12, -12)}">-1y</button>
-        </span>
-        <span class="control-group" data-group="actions">
-          <button title="Reset range to default window around today" @click="${this.resetRange}">Today</button>
-          <button title="Reload table data from server" @click="${this.reloadTable}">Reload Table</button>
-        </span>
-        <span
-          class="live-status ${this.connectionState}"
-          role="status"
-          aria-live="polite"
-          title="${statusTitle}"
-        >
-          <span class="status-dot" aria-hidden="true"></span>
-          <span class="status-label">${statusLabel}</span>
-          ${lastReloadTime ? html`<span class="last-reload">&middot; ${lastReloadTime}</span>` : nothing}
-        </span>
-      </header>
+      ${renderToolbar({
+        startMonth: this.startMonth,
+        endMonth: this.endMonth,
+        connectionState: this.liveUpdates.connectionState,
+        lastReloadAt: this.lastReloadAt,
+        onUpdateRange: (s, e) => this.updateRange(s, e),
+        onResetRange: () => this.resetRange(),
+        onReloadTable: () => this.reloadTable(),
+      })}
       ${this.errorMessage
         ? html`<div class="error-banner"><pre>${this.errorMessage}</pre></div>`
         : nothing}
@@ -558,33 +398,23 @@ export class TallyApp extends LitElement {
       ${this.toastMessage
         ? html`<div class="toast" role="status" aria-live="polite">${this.toastMessage}</div>`
         : nothing}
-      ${this.owners.length > 0
-        ? html`<nav class="owner-tabs" role="tablist">
-            ${this.owners.map(
-              (owner) => html`<button
-                role="tab"
-                class="owner-tab ${this.currentOwner === owner ? 'active' : ''}"
-                aria-selected="${this.currentOwner === owner ? 'true' : 'false'}"
-                @click=${() => this.tabClick(owner)}
-              >
-                ${owner}
-              </button>`
+      ${renderOwnerTabs(this.owners, this.currentOwner, (owner) => this.tabClick(owner))}
+      ${this.hasLoadedTable
+        ? html`<div class="tabcontent">
+            ${keyed(
+              this.currentOwner ?? '',
+              html`<summary-table
+                style="font-size: 80%;"
+                .months=${this.months}
+                .monthCompleteness=${this.monthCompleteness}
+                .rows=${this.rows}
+                @addSubCellClick=${this.onAddSubCellClick}
+                @cellclick=${this.onCellClick}
+                @copied=${this.onCopied}
+              ></summary-table>`
             )}
-          </nav>`
+          </div>`
         : nothing}
-      ${Object.entries(this.rows).map(([owner, rows]) => {
-        return html`<div class="tabcontent" style=${styleMap(tabStyle(owner))}>
-          <summary-table
-            style="font-size: 80%;"
-            .months=${this.months}
-            .monthCompleteness=${this.monthCompleteness}
-            .rows=${rows}
-            @addSubCellClick=${this.onAddSubCellClick}
-            @cellclick=${this.onCellClick}
-            @copied=${this.onCopied}
-          ></summary-table>
-        </div>`;
-      })}
     `;
   }
 
@@ -595,9 +425,9 @@ export class TallyApp extends LitElement {
   }
 
   resetRange() {
-    const today = Month.fromDate(new Date());
-    this.startMonth = today.previous(12);
-    this.endMonth = today.next(2);
+    const range = defaultMonthRange();
+    this.startMonth = range.startMonth;
+    this.endMonth = range.endMonth;
     this.reloadTable();
   }
 
@@ -615,7 +445,7 @@ export class TallyApp extends LitElement {
     }
     switch (this.popupData.kind) {
       case 'summary':
-        return html` <balance-summary-tooltip
+        return html`<balance-summary-tooltip
           .accountName=${this.popupData.accountName}
           .startMonth=${this.popupData.startMonth}
           .endMonth=${this.popupData.endMonth}
@@ -623,21 +453,19 @@ export class TallyApp extends LitElement {
           .summary=${this.popupData.summary}
           @close=${this.closePopup}
           @month-range-change=${this.popupMonthRangeChange}
-        >
-        </balance-summary-tooltip>`;
+        ></balance-summary-tooltip>`;
       case 'account':
         return html`<account-tooltip
           .account=${this.popupData.account}
           @close=${this.closePopup}
         ></account-tooltip>`;
       case 'statement':
-        return html` <balance-tooltip
+        return html`<balance-tooltip
           .accountName=${this.popupData.accountName}
           .month=${this.popupData.month}
           .stmt=${this.popupData.stmt}
           @close=${this.closePopup}
-        >
-        </balance-tooltip>`;
+        ></balance-tooltip>`;
       case 'transfers-summary':
         return html`<transfers-summary-tooltip
           .accountPath=${this.popupData.accountPath}
@@ -645,14 +473,13 @@ export class TallyApp extends LitElement {
           .monthlyData=${this.popupData.monthlyData}
           @close=${this.closePopup}
           @month-range-change=${this.popupTransfersSummaryMonthRangeChange}
-        >
-        </transfers-summary-tooltip>`;
+        ></transfers-summary-tooltip>`;
     }
   }
 
   private closePopup() {
     this.popupRequestId++;
-    this.popupPositionToken++;
+    this.primaryPopupController.invalidate();
     this.activePopup = undefined;
     this.popupData = undefined;
     this.closeSecondaryPopup();
@@ -660,7 +487,7 @@ export class TallyApp extends LitElement {
 
   private closeSecondaryPopup() {
     this.secondaryPopupRequestId++;
-    this.secondaryPopupPositionToken++;
+    this.secondaryPopupController.invalidate();
     this.activeSecondaryPopup = undefined;
     this.secondaryPopupData = undefined;
   }
@@ -673,23 +500,23 @@ export class TallyApp extends LitElement {
       ?.getBoundingClientRect();
     const badgeRect = detail.anchorRect;
     if (primaryTipRect && primaryTipRect.width > 0 && primaryTipRect.height > 0) {
-      this.secondaryPopupAnchor = {
+      this.secondaryPopupController.setAnchor({
         left: primaryTipRect.left,
         right: primaryTipRect.right,
         top: badgeRect.height > 0 ? badgeRect.top : primaryTipRect.top,
         bottom: badgeRect.height > 0 ? badgeRect.bottom : primaryTipRect.bottom,
-      };
+      });
     } else if (badgeRect && (badgeRect.width > 0 || badgeRect.height > 0)) {
-      this.secondaryPopupAnchor = {
+      this.secondaryPopupController.setAnchor({
         left: badgeRect.left,
         right: badgeRect.right,
         top: badgeRect.top,
         bottom: badgeRect.bottom,
-      };
+      });
     } else {
       const x = detail.mouseEvent.clientX || detail.mouseEvent.pageX;
       const y = detail.mouseEvent.clientY || detail.mouseEvent.pageY;
-      this.secondaryPopupAnchor = {left: x, right: x, top: y, bottom: y};
+      this.secondaryPopupController.setAnchor({left: x, right: x, top: y, bottom: y});
     }
 
     const highlightKey: RecurringHighlightKey = {
@@ -764,7 +591,7 @@ export class TallyApp extends LitElement {
   private onAddSubCellClick(e: CustomEvent<CellClickEventData>) {
     this.lastCellClickEvent = e.detail.mouseEvent;
     this.closeSecondaryPopup();
-    this.popupAnchor = this.capturePopupAnchor(e.detail);
+    this.primaryPopupController.setAnchor(this.capturePopupAnchor(e.detail));
     this.activePopup = {
       type: 'transfers-summary',
       accountPath: e.detail.rowId,
@@ -777,7 +604,7 @@ export class TallyApp extends LitElement {
   private onCellClick(e: CustomEvent<CellClickEventData>) {
     this.lastCellClickEvent = e.detail.mouseEvent;
     this.closeSecondaryPopup();
-    this.popupAnchor = this.capturePopupAnchor(e.detail);
+    this.primaryPopupController.setAnchor(this.capturePopupAnchor(e.detail));
     if (e.detail.isSummary) {
       const accountName = e.detail.rowId ?? '';
       this.activePopup = {
@@ -852,7 +679,7 @@ export class TallyApp extends LitElement {
             kind: 'summary',
             accountName,
             startMonth,
-            endMonth: endMonth,
+            endMonth,
             summary: summary.total ?? undefined,
             statements: (summary.statements || []).map((stmt) => ({
               name: stmt?.name ?? '',
@@ -874,6 +701,7 @@ export class TallyApp extends LitElement {
     endMonth: Month
   ) {
     const requestId = ++this.popupRequestId;
+    void import('./transfers-summary-tooltip');
     this.backendClient
       .loadTransferSummaryData(accountPath, startMonth?.toString(), endMonth.toString())
       .then((result) => {
@@ -884,7 +712,7 @@ export class TallyApp extends LitElement {
         } else {
           const popupData: PopupTransferSummaryData = {
             kind: 'transfers-summary',
-            accountPath: accountPath,
+            accountPath,
             months: transfersSummary.months,
             monthlyData: transfersSummary.data,
           };
@@ -953,23 +781,28 @@ export class TallyApp extends LitElement {
           this.secondaryPopupData = undefined;
         } else {
           this.errorMessage = '';
-          const table = result.data!.table;
+          const table = result.data?.table;
           this.currentOwner = table?.currentOwner ?? undefined;
-          this.owners = table?.owners?.filter((owner) => !!owner).map((owner) => owner!) ?? [];
-          this.months = table?.months?.map((value) => value.toString()) || [];
+          this.owners = (table?.owners ?? []).filter((owner): owner is string => Boolean(owner));
+          this.months = table?.months?.map((value) => value.toString()) ?? [];
           this.monthCompleteness = table?.monthCompleteness ?? [];
-          const freshRows = (table?.rows || []).map((r) => r!);
-          this.rows = {
-            [this.currentOwner ?? '']: freshRows,
-          };
+          const freshRows = (table?.rows ?? []).filter((r): r is GqlTableRow => r != null);
+          this.rows = freshRows;
+          this.hasLoadedTable = true;
           this.lastReloadAt = new Date();
           this.refreshActivePopup(freshRows);
         }
       })
-      .catch((error: Error) => {
-        this.errorMessage = error.message;
+      .catch((error: unknown) => {
+        this.errorMessage = error instanceof Error ? error.message : String(error);
         this.popupData = undefined;
         this.secondaryPopupData = undefined;
       });
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'tally-app': TallyApp;
   }
 }
