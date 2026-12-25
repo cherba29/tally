@@ -7,14 +7,17 @@ import com.cherba29.tally.core.MonthName.JUL
 import com.cherba29.tally.core.MonthName.NOV
 import com.cherba29.tally.core.MonthName.OCT
 import com.cherba29.tally.core.MonthName.SEP
+import com.cherba29.tally.recurring.RecurringTransactionIndex
 import com.cherba29.tally.utils.TreeNode
 import com.cherba29.tally.utils.root
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 class BudgetTest : DescribeSpec({
   describe("isClosed") {
@@ -202,6 +205,47 @@ class BudgetTest : DescribeSpec({
           }
         }
         jobs.awaitAll()
+      }
+    }
+  }
+
+  describe("recurringIndex and getAccountNode") {
+    it("supports secondary constructor and awaits incomplete deferred recurring index") {
+      val tree = root(Profile()) {
+        leaf(
+          "checking",
+          Profile(
+            account = Account(
+              name = "checking",
+              path = listOf(),
+              owners = setOf("john"),
+              openedOn = AUG / 2026
+            )
+          )
+        )
+      }
+      val immediateBudget = Budget(
+        months = AUG / 2026..SEP / 2026,
+        tree = tree,
+        nodeToStatement = emptyMap(),
+        recurringIndex = RecurringTransactionIndex.EMPTY
+      )
+      immediateBudget.recurringIndex shouldBe RecurringTransactionIndex.EMPTY
+      immediateBudget.getAccountNode("checking")?.name shouldBe "checking"
+      immediateBudget.getAccountNode("missing") shouldBe null
+
+      val deferred = CompletableDeferred<RecurringTransactionIndex>()
+      val asyncBudget = Budget(
+        months = AUG / 2026..SEP / 2026,
+        tree = tree,
+        nodeToStatement = emptyMap(),
+        recurringIndexDeferred = deferred
+      )
+      coroutineScope {
+        launch(Dispatchers.Default) {
+          deferred.complete(RecurringTransactionIndex.EMPTY)
+        }
+        asyncBudget.recurringIndex shouldBe RecurringTransactionIndex.EMPTY
       }
     }
   }

@@ -148,6 +148,31 @@ tasks {
       html.required.set(true)
     }
   }
+  jacocoTestCoverageVerification {
+    dependsOn(test)
+    violationRules {
+      rule {
+        limit {
+          counter = "LINE"
+          value = "COVEREDRATIO"
+          minimum = "0.88".toBigDecimal()
+        }
+        limit {
+          counter = "BRANCH"
+          value = "COVEREDRATIO"
+          minimum = "0.70".toBigDecimal()
+        }
+        limit {
+          counter = "INSTRUCTION"
+          value = "COVEREDRATIO"
+          minimum = "0.85".toBigDecimal()
+        }
+      }
+    }
+  }
+  check {
+    dependsOn(jacocoTestCoverageVerification)
+  }
 }
 
 tasks.withType<Test>().configureEach {

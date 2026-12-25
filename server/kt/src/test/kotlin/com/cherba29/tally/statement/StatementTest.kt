@@ -5,6 +5,8 @@ import com.cherba29.tally.core.MonthName.MAR
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import kotlinx.datetime.LocalDate
 
 class StatementTest : DescribeSpec({
@@ -152,5 +154,23 @@ class StatementTest : DescribeSpec({
     stmt.change shouldBe 20L
     stmt.percentChange shouldBe 2.0
     stmt.annualizedPercentChange shouldBe (26.8242 plusOrMinus 0.0001)
+  }
+
+  it("supports equals, hashCode, toString, and zero start balance percentChange") {
+    val zeroStart = Balance(0, LocalDate.parse("2020-01-01"), Balance.Type.CONFIRMED)
+    val nonZeroEnd = Balance(500, LocalDate.parse("2020-02-01"), Balance.Type.CONFIRMED)
+    val zeroEnd = Balance(0, LocalDate.parse("2020-02-01"), Balance.Type.CONFIRMED)
+
+    val stmtA = SummaryStatement(MAR / 2021..MAR / 2021, zeroStart, nonZeroEnd, inFlows = 500)
+    val stmtB = SummaryStatement(MAR / 2021..MAR / 2021, zeroStart, nonZeroEnd, inFlows = 500)
+    val stmtFlat = SummaryStatement(MAR / 2021..MAR / 2021, zeroStart, zeroEnd)
+
+    stmtA.percentChange shouldBe null
+    stmtFlat.percentChange shouldBe 0.0
+    stmtA shouldBe stmtB
+    stmtA.hashCode() shouldBe stmtB.hashCode()
+    stmtA shouldNotBe stmtFlat
+    stmtA.equals("not a statement") shouldBe false
+    stmtA.toString() shouldContain "inFlows=500"
   }
 })
