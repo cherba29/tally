@@ -122,6 +122,37 @@ export class TransfersSummaryTooltip extends LitElement {
       .index-chart {
         padding: 2px 0;
       }
+      .table-scroll {
+        /* Sticky header (~30px) + 36 data rows (~17px each) */
+        max-height: calc(30px + 36 * 17px);
+        overflow-y: auto;
+        overflow-x: auto;
+        border: 1px solid #c3c3c3;
+      }
+      .table-scroll table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+      }
+      .table-scroll th,
+      .table-scroll td {
+        border-left: 1px solid #c3c3c3;
+        border-top: none;
+        border-bottom: 1px solid #c3c3c3;
+      }
+      .table-scroll th:first-child,
+      .table-scroll td:first-child {
+        border-left: none;
+      }
+      .table-scroll tbody tr:last-child td {
+        border-bottom: none;
+      }
+      .table-scroll thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background-color: #f0f3f6;
+      }
       tr.highlight.synced-highlight {
         background-color: #40c340;
       }
@@ -198,8 +229,27 @@ export class TransfersSummaryTooltip extends LitElement {
       if (row.dataset['month'] === monthLabel) {
         row.classList.add('synced-highlight');
         this.highlightedRow = row;
+        this.scrollRowIntoView(row);
         break;
       }
+    }
+  }
+
+  private scrollRowIntoView(row: HTMLTableRowElement) {
+    const container = this.shadowRoot?.querySelector<HTMLElement>('.table-scroll');
+    if (!container || container.scrollHeight <= container.clientHeight) {
+      return;
+    }
+    const containerRect = container.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    const headerHeight = container.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+    const contentTop = containerRect.top + container.clientTop;
+    const visibleTop = contentTop + headerHeight;
+    const visibleBottom = contentTop + container.clientHeight;
+    if (rowRect.top < visibleTop) {
+      container.scrollTop -= visibleTop - rowRect.top;
+    } else if (rowRect.bottom > visibleBottom) {
+      container.scrollTop += rowRect.bottom - visibleBottom;
     }
   }
 
@@ -334,57 +384,59 @@ export class TransfersSummaryTooltip extends LitElement {
         </div>
       </div>
       ${this.renderChartPanel()}
-      <table>
-        <thead>
-          <tr>
-            <th style="min-width:20px"></th>
-            <th style="min-width:40px">Month</th>
-            <th style="min-width:50px">Internal</th>
-            <th style="min-width:50px">External</th>
-            <th style="min-width:50px">Total</th>
-            <th style="min-width:60px">Tot Internal</th>
-            <th style="min-width:40px">Internal %</th>
-            <th style="min-width:40px">Internal Annl %</th>
-            <th style="min-width:40px">Wgt Int Age</th>
-            <th style="min-width:60px">Tot External</th>
-            <th style="min-width:40px">External %</th>
-            <th style="min-width:40px">External Annl %</th>
-            <th style="min-width:40px">Wgt Ext Age</th>
-            <th style="min-width:60px">Total</th>
-            <th style="min-width:40px">Tot Annl %</th>
-            <th style="min-width:40px">Wgt Age</th>
-            <th style="min-width:60px">Unaccounted</th>
-          </tr>
-        </thead>
-        <tbody @mouseleave=${this.onTableMouseLeave}>
-          ${this.monthlyData.map((data, index) => {
-            const monthLabel = this.months[index] ?? '';
-            return html`<tr
-              class="highlight"
-              data-month=${monthLabel}
-              @mouseenter=${() => this.onRowMouseEnter(monthLabel)}
-            >
-              <td align="middle">${index + 1}</td>
-              <td>${monthLabel}</td>
-              <td align="right">${currency(data.internalTransfers)}</td>
-              <td align="right">${currency(data.externalTransfers)}</td>
-              <td align="right">${currency(data.totalMonthTransfers)}</td>
-              <td align="right">${currency(data.totalInternalTransfers)}</td>
-              <td align="right">${data.totalInternalTransfersPrct}</td>
-              <td align="right">${data.totalInternalTransfersAnnualPrct}</td>
-              <td align="right">${data.weightedInternalAge}</td>
-              <td align="right">${currency(data.totalExternalTransfers)}</td>
-              <td align="right">${data.totalExternalTransfersPrct}</td>
-              <td align="right">${data.totalExternalTransfersAnnualPrct}</td>
-              <td align="right">${data.weightedExternalAge}</td>
-              <td align="right">${currency(data.totalTransfers)}</td>
-              <td align="right">${data.totalAnnualPrct}</td>
-              <td align="right">${data.weightedAge}</td>
-              <td align="right">${currency(data.unaccounted)}</td>
-            </tr>`;
-          })}
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="min-width:20px"></th>
+              <th style="min-width:40px">Month</th>
+              <th style="min-width:50px">Internal</th>
+              <th style="min-width:50px">External</th>
+              <th style="min-width:50px">Total</th>
+              <th style="min-width:60px">Tot Internal</th>
+              <th style="min-width:40px">Internal %</th>
+              <th style="min-width:40px">Internal Annl %</th>
+              <th style="min-width:40px">Wgt Int Age</th>
+              <th style="min-width:60px">Tot External</th>
+              <th style="min-width:40px">External %</th>
+              <th style="min-width:40px">External Annl %</th>
+              <th style="min-width:40px">Wgt Ext Age</th>
+              <th style="min-width:60px">Total</th>
+              <th style="min-width:40px">Tot Annl %</th>
+              <th style="min-width:40px">Wgt Age</th>
+              <th style="min-width:60px">Unaccounted</th>
+            </tr>
+          </thead>
+          <tbody @mouseleave=${this.onTableMouseLeave}>
+            ${this.monthlyData.map((data, index) => {
+              const monthLabel = this.months[index] ?? '';
+              return html`<tr
+                class="highlight"
+                data-month=${monthLabel}
+                @mouseenter=${() => this.onRowMouseEnter(monthLabel)}
+              >
+                <td align="middle">${index + 1}</td>
+                <td>${monthLabel}</td>
+                <td align="right">${currency(data.internalTransfers)}</td>
+                <td align="right">${currency(data.externalTransfers)}</td>
+                <td align="right">${currency(data.totalMonthTransfers)}</td>
+                <td align="right">${currency(data.totalInternalTransfers)}</td>
+                <td align="right">${data.totalInternalTransfersPrct}</td>
+                <td align="right">${data.totalInternalTransfersAnnualPrct}</td>
+                <td align="right">${data.weightedInternalAge}</td>
+                <td align="right">${currency(data.totalExternalTransfers)}</td>
+                <td align="right">${data.totalExternalTransfersPrct}</td>
+                <td align="right">${data.totalExternalTransfersAnnualPrct}</td>
+                <td align="right">${data.weightedExternalAge}</td>
+                <td align="right">${currency(data.totalTransfers)}</td>
+                <td align="right">${data.totalAnnualPrct}</td>
+                <td align="right">${data.weightedAge}</td>
+                <td align="right">${currency(data.unaccounted)}</td>
+              </tr>`;
+            })}
+          </tbody>
+        </table>
+      </div>
     `;
   }
 }

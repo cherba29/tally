@@ -1,5 +1,6 @@
 import {assert, assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
 import {type GqlMonthTransferSummary} from '../gql_types';
+import {Month} from '../month';
 import {TransfersSummaryTooltip} from './transfers-summary-tooltip';
 
 function makeMonthData(overrides: Partial<GqlMonthTransferSummary> = {}): GqlMonthTransferSummary {
@@ -117,69 +118,71 @@ describe('TransferSummaryTooltip component', () => {
         </div>
         <div class="index-chart"></div>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="min-width:20px"></th>
-            <th style="min-width:40px">Month</th>
-            <th style="min-width:50px">Internal</th>
-            <th style="min-width:50px">External</th>
-            <th style="min-width:50px">Total</th>
-            <th style="min-width:60px">Tot Internal</th>
-            <th style="min-width:40px">Internal %</th>
-            <th style="min-width:40px">Internal Annl %</th>
-            <th style="min-width:40px">Wgt Int Age</th>
-            <th style="min-width:60px">Tot External</th>
-            <th style="min-width:40px">External %</th>
-            <th style="min-width:40px">External Annl %</th>
-            <th style="min-width:40px">Wgt Ext Age</th>
-            <th style="min-width:60px">Total</th>
-            <th style="min-width:40px">Tot Annl %</th>
-            <th style="min-width:40px">Wgt Age</th>
-            <th style="min-width:60px">Unaccounted</th>
-           </tr>
-        </thead>
-        <tbody>
-          <tr class="highlight" data-month="Jul2026">
-            <td align="middle">1</td>
-            <td>Jul2026</td>
-            <td align="right">0.50</td>
-            <td align="right">1.00</td>
-            <td align="right">0.11</td>
-            <td align="right">3.00</td>
-            <td align="right">0</td>
-            <td align="right">0</td>
-            <td align="right">2.7</td>
-            <td align="right">2.00</td>
-            <td align="right">0</td>
-            <td align="right">0</td>
-            <td align="right">1.7</td>
-            <td align="right">5.00</td>
-            <td align="right">1.2</td>
-            <td align="right">2.2</td>
-            <td align="right">0.15</td>
-          </tr>
-          <tr class="highlight" data-month="Jun2026">
-            <td align="middle">2</td>
-            <td>Jun2026</td>
-            <td align="right">0.51</td>
-            <td align="right">1.01</td>
-            <td align="right">1.52</td>
-            <td align="right">2.50</td>
-            <td align="right">0</td>
-            <td align="right">0</td>
-            <td align="right">2.8</td>
-            <td align="right">1.00</td>
-            <td align="right">0.1</td>
-            <td align="right">20</td>
-            <td align="right">1.8</td>
-            <td align="right">3.50</td>
-            <td align="right">1.4</td>
-            <td align="right">2.4</td>
-            <td align="right">0.10</td>
-          </tr>
-        </tbody>
-      </table>`
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="min-width:20px"></th>
+              <th style="min-width:40px">Month</th>
+              <th style="min-width:50px">Internal</th>
+              <th style="min-width:50px">External</th>
+              <th style="min-width:50px">Total</th>
+              <th style="min-width:60px">Tot Internal</th>
+              <th style="min-width:40px">Internal %</th>
+              <th style="min-width:40px">Internal Annl %</th>
+              <th style="min-width:40px">Wgt Int Age</th>
+              <th style="min-width:60px">Tot External</th>
+              <th style="min-width:40px">External %</th>
+              <th style="min-width:40px">External Annl %</th>
+              <th style="min-width:40px">Wgt Ext Age</th>
+              <th style="min-width:60px">Total</th>
+              <th style="min-width:40px">Tot Annl %</th>
+              <th style="min-width:40px">Wgt Age</th>
+              <th style="min-width:60px">Unaccounted</th>
+             </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight" data-month="Jul2026">
+              <td align="middle">1</td>
+              <td>Jul2026</td>
+              <td align="right">0.50</td>
+              <td align="right">1.00</td>
+              <td align="right">0.11</td>
+              <td align="right">3.00</td>
+              <td align="right">0</td>
+              <td align="right">0</td>
+              <td align="right">2.7</td>
+              <td align="right">2.00</td>
+              <td align="right">0</td>
+              <td align="right">0</td>
+              <td align="right">1.7</td>
+              <td align="right">5.00</td>
+              <td align="right">1.2</td>
+              <td align="right">2.2</td>
+              <td align="right">0.15</td>
+            </tr>
+            <tr class="highlight" data-month="Jun2026">
+              <td align="middle">2</td>
+              <td>Jun2026</td>
+              <td align="right">0.51</td>
+              <td align="right">1.01</td>
+              <td align="right">1.52</td>
+              <td align="right">2.50</td>
+              <td align="right">0</td>
+              <td align="right">0</td>
+              <td align="right">2.8</td>
+              <td align="right">1.00</td>
+              <td align="right">0.1</td>
+              <td align="right">20</td>
+              <td align="right">1.8</td>
+              <td align="right">3.50</td>
+              <td align="right">1.4</td>
+              <td align="right">2.4</td>
+              <td align="right">0.10</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>`
     );
     const svg = element.shadowRoot!.querySelector('.index-chart svg');
     expect(svg).to.exist;
@@ -337,6 +340,52 @@ describe('TransferSummaryTooltip component', () => {
     tbody.dispatchEvent(new MouseEvent('mouseleave', {bubbles: false}));
     expect(root.querySelector('.readout-month')!.textContent).to.equal('Jul2026');
     expect(totalDot.getAttribute('cx')).to.equal(initialDotX);
+  });
+
+  it('scrolls the table container when more than 36 rows are rendered and keeps synced row in view', async () => {
+    const latest = Month.fromString('Dec2026');
+    const months: string[] = [];
+    const monthlyData: GqlMonthTransferSummary[] = [];
+    for (let i = 0; i < 60; i++) {
+      months.push(latest.previous(i).toString());
+      const remaining = 60 - i;
+      monthlyData.push(
+        makeMonthData({
+          totalInternalTransfers: remaining * 10_000,
+          totalExternalTransfers: remaining * 2_000,
+          totalTransfers: remaining * 12_000,
+        })
+      );
+    }
+
+    const element = await fixture<TransfersSummaryTooltip>(
+      html`<transfers-summary-tooltip
+        .accountPath=${'john/investing/long-history'}
+        .months=${months}
+        .monthlyData=${monthlyData}
+      ></transfers-summary-tooltip>`
+    );
+
+    const root = element.shadowRoot!;
+    const scrollBox = root.querySelector<HTMLElement>('.table-scroll')!;
+    expect(scrollBox).to.exist;
+    expect(scrollBox.scrollHeight).to.be.greaterThan(scrollBox.clientHeight);
+    expect(scrollBox.scrollTop).to.equal(0);
+
+    // Hovering near the left edge of the chart targets the earliest month (row 60),
+    // which is below the visible 36-row window and should scroll the table container down.
+    const svg = root.querySelector<SVGSVGElement>('.index-chart svg')!;
+    const rect = svg.getBoundingClientRect();
+    svg.dispatchEvent(
+      new MouseEvent('mousemove', {clientX: rect.left + 10, clientY: rect.top + 50, bubbles: true})
+    );
+    expect(scrollBox.scrollTop).to.be.greaterThan(0);
+
+    // Hovering near the right edge targets the latest month (row 1) and scrolls back up.
+    svg.dispatchEvent(
+      new MouseEvent('mousemove', {clientX: rect.right - 10, clientY: rect.top + 50, bubbles: true})
+    );
+    expect(scrollBox.scrollTop).to.equal(0);
   });
 
   it('hides chart panel when only one month is present', async () => {
