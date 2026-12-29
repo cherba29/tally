@@ -140,7 +140,7 @@ describe('TransferSummaryTooltip component', () => {
            </tr>
         </thead>
         <tbody>
-          <tr class="highlight">
+          <tr class="highlight" data-month="Jul2026">
             <td align="middle">1</td>
             <td>Jul2026</td>
             <td align="right">0.50</td>
@@ -159,7 +159,7 @@ describe('TransferSummaryTooltip component', () => {
             <td align="right">2.2</td>
             <td align="right">0.15</td>
           </tr>
-          <tr class="highlight">
+          <tr class="highlight" data-month="Jun2026">
             <td align="middle">2</td>
             <td>Jun2026</td>
             <td align="right">0.51</td>
@@ -265,7 +265,7 @@ describe('TransferSummaryTooltip component', () => {
     expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: +$3,500.00');
   });
 
-  it('updates rule and readout on mousemove and resets on mouseleave', async () => {
+  it('synchronizes chart hover with table row highlight and table row hover with chart crosshair', async () => {
     const accountPath = 'john/internal/test-account1';
     const months: string[] = ['Jul2026', 'Jun2026', 'May2026'];
     const monthlyData: GqlMonthTransferSummary[] = [
@@ -300,20 +300,43 @@ describe('TransferSummaryTooltip component', () => {
     const rule = svg.querySelector('line.rule-line')!;
     expect(rule).to.exist;
 
+    const mayRow = root.querySelector<HTMLTableRowElement>('tbody tr[data-month="May2026"]')!;
+    const junRow = root.querySelector<HTMLTableRowElement>('tbody tr[data-month="Jun2026"]')!;
+    const tbody = root.querySelector('tbody')!;
+    expect(mayRow.classList.contains('synced-highlight')).to.equal(false);
+
+    // 1. Chart hover highlights the matching table row and updates readout
     const initialTransform = rule.getAttribute('transform');
     const rect = svg.getBoundingClientRect();
-    // Move to the left edge (May2026 baseline)
     svg.dispatchEvent(
       new MouseEvent('mousemove', {clientX: rect.left + 10, clientY: rect.top + 50, bubbles: true})
     );
     expect(rule.getAttribute('transform')).not.to.equal(initialTransform);
     expect(root.querySelector('.readout-month')!.textContent).to.equal('May2026');
     expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: $0.00');
+    expect(mayRow.classList.contains('synced-highlight')).to.equal(true);
+    expect(junRow.classList.contains('synced-highlight')).to.equal(false);
 
-    // Leaving resets to latest month (Jul2026)
+    // Leaving chart resets readout and clears synced row highlight
     svg.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true}));
     expect(root.querySelector('.readout-month')!.textContent).to.equal('Jul2026');
     expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: +$2,000.00');
+    expect(mayRow.classList.contains('synced-highlight')).to.equal(false);
+
+    // 2. Hovering a table row moves chart crosshair, vertical focus dots, and readout to that month
+    const totalDot = svg.querySelector('circle.focus-dot-total')!;
+    const initialDotX = totalDot.getAttribute('cx');
+    junRow.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
+    expect(root.querySelector('.readout-month')!.textContent).to.equal('Jun2026');
+    expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: +$1,000.00');
+    expect(root.querySelector('.readout-internal')!.textContent).to.equal('Internal: +$500.00');
+    expect(root.querySelector('.readout-external')!.textContent).to.equal('External: +$500.00');
+    expect(totalDot.getAttribute('cx')).not.to.equal(initialDotX);
+
+    // Leaving tbody resets chart back to latest month (Jul2026)
+    tbody.dispatchEvent(new MouseEvent('mouseleave', {bubbles: false}));
+    expect(root.querySelector('.readout-month')!.textContent).to.equal('Jul2026');
+    expect(totalDot.getAttribute('cx')).to.equal(initialDotX);
   });
 
   it('hides chart panel when only one month is present', async () => {

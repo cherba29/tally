@@ -18,6 +18,7 @@ import {
   type ChartScaleMode,
   type GrowthDataPoint,
   type PreparedGrowthSeries,
+  type RenderedGrowthChart,
 } from './transfers-growth-chart';
 
 export interface TransfersSummaryMonthRangeChange {
@@ -121,6 +122,9 @@ export class TransfersSummaryTooltip extends LitElement {
       .index-chart {
         padding: 2px 0;
       }
+      tr.highlight.synced-highlight {
+        background-color: #40c340;
+      }
     `,
   ];
 
@@ -137,6 +141,8 @@ export class TransfersSummaryTooltip extends LitElement {
   private chartMode: ChartScaleMode = 'absolute';
 
   private currentSeries: PreparedGrowthSeries | null = null;
+  private renderedChart: RenderedGrowthChart | null = null;
+  private highlightedRow: HTMLTableRowElement | null = null;
 
   protected override willUpdate(changedProperties: PropertyValues) {
     if (changedProperties.has('months') || changedProperties.has('monthlyData')) {
@@ -155,23 +161,54 @@ export class TransfersSummaryTooltip extends LitElement {
   }
 
   private renderChart() {
+    this.highlightTableRow(null);
     const container = this.shadowRoot?.querySelector('.index-chart');
     if (!container) {
+      this.renderedChart = null;
       return;
     }
     const series = this.currentSeries;
     if (!series) {
+      this.renderedChart = null;
       container.replaceChildren();
       return;
     }
-    const svg = renderDivergingGrowthChart(series, this.chartMode, {
+    const rendered = renderDivergingGrowthChart(series, this.chartMode, {
       onFocusPoint: (point) => this.updateReadout(point),
+      onHoverMonth: (monthLabel) => this.highlightTableRow(monthLabel),
     });
-    if (svg) {
-      container.replaceChildren(svg);
+    this.renderedChart = rendered;
+    if (rendered) {
+      container.replaceChildren(rendered.svg);
     } else {
       container.replaceChildren();
     }
+  }
+
+  private highlightTableRow(monthLabel: string | null) {
+    if (this.highlightedRow) {
+      this.highlightedRow.classList.remove('synced-highlight');
+      this.highlightedRow = null;
+    }
+    if (!monthLabel || !this.shadowRoot) {
+      return;
+    }
+    const rows = this.shadowRoot.querySelectorAll<HTMLTableRowElement>('tbody tr[data-month]');
+    for (const row of rows) {
+      if (row.dataset['month'] === monthLabel) {
+        row.classList.add('synced-highlight');
+        this.highlightedRow = row;
+        break;
+      }
+    }
+  }
+
+  private onRowMouseEnter(monthLabel: string) {
+    this.renderedChart?.focusMonth(monthLabel);
+  }
+
+  private onTableMouseLeave() {
+    this.renderedChart?.focusMonth(null);
   }
 
   private updateReadout(point: GrowthDataPoint) {
@@ -319,29 +356,33 @@ export class TransfersSummaryTooltip extends LitElement {
             <th style="min-width:60px">Unaccounted</th>
           </tr>
         </thead>
-        <tbody>
-          ${this.monthlyData.map(
-            (data, index) =>
-              html`<tr class="highlight">
-                <td align="middle">${index + 1}</td>
-                <td>${this.months[index]}</td>
-                <td align="right">${currency(data.internalTransfers)}</td>
-                <td align="right">${currency(data.externalTransfers)}</td>
-                <td align="right">${currency(data.totalMonthTransfers)}</td>
-                <td align="right">${currency(data.totalInternalTransfers)}</td>
-                <td align="right">${data.totalInternalTransfersPrct}</td>
-                <td align="right">${data.totalInternalTransfersAnnualPrct}</td>
-                <td align="right">${data.weightedInternalAge}</td>
-                <td align="right">${currency(data.totalExternalTransfers)}</td>
-                <td align="right">${data.totalExternalTransfersPrct}</td>
-                <td align="right">${data.totalExternalTransfersAnnualPrct}</td>
-                <td align="right">${data.weightedExternalAge}</td>
-                <td align="right">${currency(data.totalTransfers)}</td>
-                <td align="right">${data.totalAnnualPrct}</td>
-                <td align="right">${data.weightedAge}</td>
-                <td align="right">${currency(data.unaccounted)}</td>
-              </tr>`
-          )}
+        <tbody @mouseleave=${this.onTableMouseLeave}>
+          ${this.monthlyData.map((data, index) => {
+            const monthLabel = this.months[index] ?? '';
+            return html`<tr
+              class="highlight"
+              data-month=${monthLabel}
+              @mouseenter=${() => this.onRowMouseEnter(monthLabel)}
+            >
+              <td align="middle">${index + 1}</td>
+              <td>${monthLabel}</td>
+              <td align="right">${currency(data.internalTransfers)}</td>
+              <td align="right">${currency(data.externalTransfers)}</td>
+              <td align="right">${currency(data.totalMonthTransfers)}</td>
+              <td align="right">${currency(data.totalInternalTransfers)}</td>
+              <td align="right">${data.totalInternalTransfersPrct}</td>
+              <td align="right">${data.totalInternalTransfersAnnualPrct}</td>
+              <td align="right">${data.weightedInternalAge}</td>
+              <td align="right">${currency(data.totalExternalTransfers)}</td>
+              <td align="right">${data.totalExternalTransfersPrct}</td>
+              <td align="right">${data.totalExternalTransfersAnnualPrct}</td>
+              <td align="right">${data.weightedExternalAge}</td>
+              <td align="right">${currency(data.totalTransfers)}</td>
+              <td align="right">${data.totalAnnualPrct}</td>
+              <td align="right">${data.weightedAge}</td>
+              <td align="right">${currency(data.unaccounted)}</td>
+            </tr>`;
+          })}
         </tbody>
       </table>
     `;

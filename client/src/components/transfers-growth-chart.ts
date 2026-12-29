@@ -338,18 +338,28 @@ export function buildDivergingBands(
 }
 
 export interface DivergingGrowthChartOptions {
+  /** Called whenever the focused data point changes (init, hover, external focus, or reset). */
   onFocusPoint?: (point: GrowthDataPoint) => void;
+  /** Called only on direct pointer hover over the chart (`null` on mouseleave). */
+  onHoverMonth?: (monthLabel: string | null) => void;
+}
+
+export interface RenderedGrowthChart {
+  svg: SVGSVGElement;
+  /** Synchronizes the chart crosshair & readout with a month (e.g. from hovering a table row), or resets to default when null. */
+  focusMonth: (monthLabel: string | null) => void;
 }
 
 /**
- * Renders the Diverging Stacked Area + Total Overlay Line chart as an SVGElement.
+ * Renders the Diverging Stacked Area + Total Overlay Line chart and returns
+ * its SVGElement along with a `focusMonth` handle for external synchronization.
  * Returns null if fewer than 2 valid data points exist.
  */
 export function renderDivergingGrowthChart(
   series: PreparedGrowthSeries,
   mode: ChartScaleMode,
   options: DivergingGrowthChartOptions = {}
-): SVGSVGElement | null {
+): RenderedGrowthChart | null {
   const {points} = series;
   if (points.length < 2) {
     return null;
@@ -385,7 +395,10 @@ export function renderDivergingGrowthChart(
       .text(
         `Relative (%) view requires a non-zero starting total (${series.baseMonthLabel} starts at $0.00).`
       );
-    return svg.node()!;
+    return {
+      svg: svg.node()!,
+      focusMonth: () => {},
+    };
   }
 
   const isRelative = mode === 'relative';
@@ -535,34 +548,71 @@ export function renderDivergingGrowthChart(
     .attr('stroke-linecap', 'round')
     .attr('d', totalLine);
 
-  // Interactive hover crosshair & focus marker
+  // Interactive hover crosshair & vertical focus markers
   const rule = svg
     .append('line')
     .attr('class', 'rule-line')
     .attr('y1', marginTop)
     .attr('y2', height - marginBottom)
     .attr('stroke', CHART_COLORS.totalStroke)
-    .attr('stroke-opacity', 0.45)
+    .attr('stroke-opacity', 0.35)
     .attr('stroke-width', 1);
 
-  const focusDot = svg
+  const focusDotInternal = svg
     .append('circle')
-    .attr('class', 'focus-dot')
+    .attr('class', 'focus-dot focus-dot-internal')
+    .attr('r', 3)
+    .attr('fill', CHART_COLORS.internalStroke)
+    .attr('stroke', '#fff')
+    .attr('stroke-width', 1.2);
+
+  const focusDotExternal = svg
+    .append('circle')
+    .attr('class', 'focus-dot focus-dot-external')
+    .attr('r', 3)
+    .attr('fill', CHART_COLORS.externalStroke)
+    .attr('stroke', '#fff')
+    .attr('stroke-width', 1.2);
+
+  const focusDotTotal = svg
+    .append('circle')
+    .attr('class', 'focus-dot focus-dot-total')
     .attr('r', 3.5)
     .attr('fill', CHART_COLORS.totalStroke)
     .attr('stroke', '#fff')
     .attr('stroke-width', 1.5);
 
   const bisect = bisector<GrowthDataPoint, Date>((d) => d.date).center;
+  const monthToIndex = new Map<string, number>();
+  points.forEach((p, idx) => {
+    monthToIndex.set(p.monthLabel, idx);
+  });
 
-  function updateFocus(index: number) {
+  function updateFocus(index: number, active: boolean) {
     const idx = Math.max(0, Math.min(points.length - 1, index));
     const p = points[idx]!;
     const cx = x(p.date);
-    const cy = y(isRelative ? p.totalPct! : p.deltaTotal);
+    const internalVal = isRelative ? p.internalPct! : p.deltaInternal;
+    const externalVal = isRelative ? p.externalPct! : p.deltaExternal;
+    const totalVal = isRelative ? p.totalPct! : p.deltaTotal;
 
-    rule.attr('transform', `translate(${cx + 0.5},0)`);
-    focusDot.attr('cx', cx).attr('cy', cy);
+    const internalEdge = baseline + internalVal;
+    let externalEdge: number;
+    if (externalVal > 0) {
+      externalEdge = (internalVal > 0 ? baseline + internalVal : baseline) + externalVal;
+    } else if (externalVal < 0) {
+      externalEdge = (internalVal < 0 ? baseline + internalVal : baseline) + externalVal;
+    } else {
+      externalEdge = baseline;
+    }
+
+    rule
+      .attr('transform', `translate(${cx + 0.5},0)`)
+      .attr('stroke-opacity', active ? 0.75 : 0.35)
+      .attr('stroke-width', active ? 1.5 : 1);
+    focusDotInternal.attr('cx', cx).attr('cy', y(internalEdge));
+    focusDotExternal.attr('cx', cx).attr('cy', y(externalEdge));
+    focusDotTotal.attr('cx', cx).attr('cy', y(totalVal));
     options.onFocusPoint?.(p);
   }
 
@@ -570,18 +620,32 @@ export function renderDivergingGrowthChart(
     const [xm] = pointer(event, this);
     const hoveredDate = utcDay.round(x.invert(xm));
     const idx = bisect(points, hoveredDate);
-    updateFocus(idx);
+    updateFocus(idx, true);
+    options.onHoverMonth?.(points[idx]!.monthLabel);
     if (event.type === 'touchmove') {
       event.preventDefault();
     }
   });
 
   svg.on('mouseleave', () => {
-    updateFocus(points.length - 1);
+    updateFocus(points.length - 1, false);
+    options.onHoverMonth?.(null);
   });
 
   // Default focus to the latest month in the selected timeframe.
-  updateFocus(points.length - 1);
+  updateFocus(points.length - 1, false);
 
-  return svg.node()!;
+  return {
+    svg: svg.node()!,
+    focusMonth(monthLabel: string | null) {
+      if (monthLabel === null) {
+        updateFocus(points.length - 1, false);
+        return;
+      }
+      const idx = monthToIndex.get(monthLabel);
+      if (idx !== undefined) {
+        updateFocus(idx, true);
+      }
+    },
+  };
 }

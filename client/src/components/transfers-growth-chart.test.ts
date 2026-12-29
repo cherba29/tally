@@ -187,7 +187,7 @@ describe('transfers-growth-chart', () => {
   });
 
   describe('renderDivergingGrowthChart', () => {
-    it('renders diverging areas, baseline rule, total line, and hover focus updates', () => {
+    it('renders diverging areas, baseline rule, total line, hover focus, and external focusMonth', () => {
       const series = prepareGrowthSeries(
         ['Mar2026', 'Feb2026', 'Jan2026'],
         [
@@ -198,28 +198,50 @@ describe('transfers-growth-chart', () => {
       )!;
 
       const focused: GrowthDataPoint[] = [];
-      const svg = renderDivergingGrowthChart(series, 'absolute', {
+      const hoveredMonths: Array<string | null> = [];
+      const rendered = renderDivergingGrowthChart(series, 'absolute', {
         onFocusPoint: (pt) => focused.push(pt),
+        onHoverMonth: (m) => hoveredMonths.push(m),
       })!;
 
-      expect(svg).not.to.equal(null);
+      expect(rendered).not.to.equal(null);
+      const {svg, focusMonth} = rendered;
       expect(svg.getAttribute('data-chart-mode')).to.equal('absolute');
       expect(svg.querySelector('path.area-internal')).to.exist;
       expect(svg.querySelectorAll('path.area-external').length).to.equal(2);
       expect(svg.querySelector('line.baseline-rule')).to.exist;
       expect(svg.querySelector('path.line-total')).to.exist;
       expect(svg.querySelector('line.rule-line')).to.exist;
-      expect(svg.querySelector('circle.focus-dot')).to.exist;
+      expect(svg.querySelector('circle.focus-dot-internal')).to.exist;
+      expect(svg.querySelector('circle.focus-dot-external')).to.exist;
+      expect(svg.querySelector('circle.focus-dot-total')).to.exist;
 
-      // Defaults focus to latest month
+      // Defaults focus to latest month without firing hover month
       expect(focused.length).to.equal(1);
       expect(focused[0]!.monthLabel).to.equal('Mar2026');
+      expect(hoveredMonths).to.deep.equal([]);
 
-      // Mousemove updates focus; mouseleave resets to latest month
+      // Mousemove updates focus and emits hovered month; mouseleave resets and emits null
       svg.dispatchEvent(new MouseEvent('mousemove', {clientX: 70, clientY: 100, bubbles: true}));
       expect(focused.length).to.equal(2);
+      expect(hoveredMonths.length).to.equal(1);
       svg.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true}));
       expect(focused[focused.length - 1]!.monthLabel).to.equal('Mar2026');
+      expect(hoveredMonths[hoveredMonths.length - 1]).to.equal(null);
+
+      // External focusMonth syncs chart crosshair & dots without triggering onHoverMonth
+      const hoverCountBefore = hoveredMonths.length;
+      focusMonth('Feb2026');
+      expect(focused[focused.length - 1]!.monthLabel).to.equal('Feb2026');
+      expect(svg.querySelector('line.rule-line')!.getAttribute('stroke-width')).to.equal('1.5');
+      expect(hoveredMonths.length).to.equal(hoverCountBefore);
+
+      // Unknown month is safely ignored; null resets to latest month
+      focusMonth('Dec1999');
+      expect(focused[focused.length - 1]!.monthLabel).to.equal('Feb2026');
+      focusMonth(null);
+      expect(focused[focused.length - 1]!.monthLabel).to.equal('Mar2026');
+      expect(svg.querySelector('line.rule-line')!.getAttribute('stroke-width')).to.equal('1');
     });
 
     it('renders relative mode pinned to 100% and handles zero-start empty state', () => {
@@ -227,7 +249,7 @@ describe('transfers-growth-chart', () => {
         ['Mar2026', 'Jan2026'],
         [makeSummary(1_200_000, 100_000), makeSummary(1_000_000, 0)]
       )!;
-      const svg = renderDivergingGrowthChart(series, 'relative')!;
+      const {svg} = renderDivergingGrowthChart(series, 'relative')!;
       expect(svg.getAttribute('data-chart-mode')).to.equal('relative');
       expect(svg.querySelector('.y-axis')!.textContent).to.include('100%');
 
@@ -235,8 +257,11 @@ describe('transfers-growth-chart', () => {
         ['Feb2026', 'Jan2026'],
         [makeSummary(100_000, 50_000), makeSummary(0, 0)]
       )!;
-      const emptySvg = renderDivergingGrowthChart(zeroStartSeries, 'relative')!;
-      expect(emptySvg.querySelector('.empty-state-message')!.textContent).to.include('$0.00');
+      const emptyRendered = renderDivergingGrowthChart(zeroStartSeries, 'relative')!;
+      expect(emptyRendered.svg.querySelector('.empty-state-message')!.textContent).to.include(
+        '$0.00'
+      );
+      expect(() => emptyRendered.focusMonth('Feb2026')).not.to.throw();
     });
 
     it('renders flat series without NaN coordinates', () => {
@@ -244,9 +269,9 @@ describe('transfers-growth-chart', () => {
         ['Feb2026', 'Jan2026'],
         [makeSummary(500_000, 100_000), makeSummary(500_000, 100_000)]
       )!;
-      const absSvg = renderDivergingGrowthChart(flatSeries, 'absolute')!;
+      const absSvg = renderDivergingGrowthChart(flatSeries, 'absolute')!.svg;
       expect(absSvg.querySelector('path.line-total')!.getAttribute('d')).not.to.include('NaN');
-      const relSvg = renderDivergingGrowthChart(flatSeries, 'relative')!;
+      const relSvg = renderDivergingGrowthChart(flatSeries, 'relative')!.svg;
       expect(relSvg.querySelector('path.line-total')!.getAttribute('d')).not.to.include('NaN');
     });
   });
