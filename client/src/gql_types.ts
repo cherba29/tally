@@ -52,6 +52,35 @@ export type GqlBalance = {
   type: Scalars['String']['output'];
 };
 
+/** 3-column boundary flow graph showing inflows, summary accounts, and outflows. */
+export type GqlFlowGraph = {
+  __typename?: 'GqlFlowGraph';
+  links: Array<GqlFlowLink>;
+  nodes: Array<GqlFlowNode>;
+};
+
+/** Directed flow link between two nodes in the account flow graph. */
+export type GqlFlowLink = {
+  __typename?: 'GqlFlowLink';
+  amount: Scalars['Long']['output'];
+  source: Scalars['String']['output'];
+  target: Scalars['String']['output'];
+  transactionCount: Scalars['Int']['output'];
+};
+
+/** Node in the 3-column account flow graph (SOURCE -> ACCOUNT -> TARGET). */
+export type GqlFlowNode = {
+  __typename?: 'GqlFlowNode';
+  accountPath: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  isExternal: Scalars['Boolean']['output'];
+  isGrouped: Scalars['Boolean']['output'];
+  isSynthetic: Scalars['Boolean']['output'];
+  label: Scalars['String']['output'];
+  /** Flow column stage: SOURCE, ACCOUNT, or TARGET. */
+  stage: Scalars['String']['output'];
+};
+
 /** Sum of transfers for given month for given account or summary. */
 export type GqlMonthTransferSummary = {
   __typename?: 'GqlMonthTransferSummary';
@@ -144,6 +173,7 @@ export type GqlStatement = {
 
 export type GqlSummaryData = {
   __typename?: 'GqlSummaryData';
+  flows: GqlFlowGraph;
   statements: Array<GqlStatement>;
   total: GqlSummaryStatement;
 };

@@ -44,6 +44,9 @@
       amount: 200
       date: 2026-03-01
       type: CONFIRMED
+  flows:
+    nodes: []
+    links: []
 
 ╔═ multiple months ═╗
 - statements:
@@ -96,6 +99,49 @@
       amount: 100
       date: 2026-03-01
       type: CONFIRMED
+  flows:
+    nodes:
+    - id: src:john/external/test-account2
+      label: test-account2
+      accountPath: john/external/test-account2
+      stage: SOURCE
+      isExternal: true
+      isSynthetic: false
+      isGrouped: false
+    - id: mid:john/internal/test-account1
+      label: test-account1
+      accountPath: john/internal/test-account1
+      stage: ACCOUNT
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: dst:john/external/test-account2
+      label: test-account2
+      accountPath: john/external/test-account2
+      stage: TARGET
+      isExternal: true
+      isSynthetic: false
+      isGrouped: false
+    - id: dst:__retained__
+      label: Retained
+      accountPath: ""
+      stage: TARGET
+      isExternal: false
+      isSynthetic: true
+      isGrouped: false
+    links:
+    - source: src:john/external/test-account2
+      target: mid:john/internal/test-account1
+      amount: 75
+      transactionCount: 1
+    - source: mid:john/internal/test-account1
+      target: dst:john/external/test-account2
+      amount: 50
+      transactionCount: 1
+    - source: mid:john/internal/test-account1
+      target: dst:__retained__
+      amount: 25
+      transactionCount: 0
 
 ╔═ multiple months null start month ═╗
 - statements:
@@ -146,6 +192,38 @@
       amount: 100
       date: 2026-03-01
       type: CONFIRMED
+  flows:
+    nodes:
+    - id: src:__drawdown__
+      label: Drawdown
+      accountPath: ""
+      stage: SOURCE
+      isExternal: false
+      isSynthetic: true
+      isGrouped: false
+    - id: mid:john/internal/test-account1
+      label: test-account1
+      accountPath: john/internal/test-account1
+      stage: ACCOUNT
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: dst:john/external/test-account2
+      label: test-account2
+      accountPath: john/external/test-account2
+      stage: TARGET
+      isExternal: true
+      isSynthetic: false
+      isGrouped: false
+    links:
+    - source: src:__drawdown__
+      target: mid:john/internal/test-account1
+      amount: 50
+      transactionCount: 0
+    - source: mid:john/internal/test-account1
+      target: dst:john/external/test-account2
+      amount: 50
+      transactionCount: 1
 
 ╔═ single ═╗
 - statements:
@@ -193,6 +271,9 @@
       amount: 100
       date: 2026-03-01
       type: CONFIRMED
+  flows:
+    nodes: []
+    links: []
 
 ╔═ single with multiple transaction statement ═╗
 - statements:
@@ -243,6 +324,38 @@
       amount: 100
       date: 2026-03-01
       type: CONFIRMED
+  flows:
+    nodes:
+    - id: src:__drawdown__
+      label: Drawdown
+      accountPath: ""
+      stage: SOURCE
+      isExternal: false
+      isSynthetic: true
+      isGrouped: false
+    - id: mid:john/internal/test-account1
+      label: test-account1
+      accountPath: john/internal/test-account1
+      stage: ACCOUNT
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: dst:john/external/test-account2
+      label: test-account2
+      accountPath: john/external/test-account2
+      stage: TARGET
+      isExternal: true
+      isSynthetic: false
+      isGrouped: false
+    links:
+    - source: src:__drawdown__
+      target: mid:john/internal/test-account1
+      amount: 50
+      transactionCount: 0
+    - source: mid:john/internal/test-account1
+      target: dst:john/external/test-account2
+      amount: 50
+      transactionCount: 1
 
 ╔═ transfers summary multiple months ═╗
 - months:
@@ -392,5 +505,66 @@
       amount: 300
       date: 2026-03-01
       type: CONFIRMED
+  flows:
+    nodes:
+    - id: src:john/internal/test-account1
+      label: test-account1
+      accountPath: john/internal/test-account1
+      stage: SOURCE
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: src:__drawdown__
+      label: Drawdown
+      accountPath: ""
+      stage: SOURCE
+      isExternal: false
+      isSynthetic: true
+      isGrouped: false
+    - id: mid:john/internal/test-account1
+      label: test-account1
+      accountPath: john/internal/test-account1
+      stage: ACCOUNT
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: mid:john/internal/test-account2
+      label: test-account2
+      accountPath: john/internal/test-account2
+      stage: ACCOUNT
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: dst:john/internal/test-account2
+      label: test-account2
+      accountPath: john/internal/test-account2
+      stage: TARGET
+      isExternal: false
+      isSynthetic: false
+      isGrouped: false
+    - id: dst:__retained__
+      label: Retained
+      accountPath: ""
+      stage: TARGET
+      isExternal: false
+      isSynthetic: true
+      isGrouped: false
+    links:
+    - source: src:__drawdown__
+      target: mid:john/internal/test-account1
+      amount: 50
+      transactionCount: 0
+    - source: src:john/internal/test-account1
+      target: mid:john/internal/test-account2
+      amount: 50
+      transactionCount: 1
+    - source: mid:john/internal/test-account1
+      target: dst:john/internal/test-account2
+      amount: 50
+      transactionCount: 1
+    - source: mid:john/internal/test-account2
+      target: dst:__retained__
+      amount: 50
+      transactionCount: 0
 
 ╔═ [end of file] ═╗

@@ -2,6 +2,7 @@ package com.cherba29.tally
 
 import com.cherba29.tally.core.Month
 import com.cherba29.tally.data.BudgetProvider
+import com.cherba29.tally.data.builder.accountFlows
 import com.cherba29.tally.data.builder.transfersSummary
 import com.cherba29.tally.data.summary
 import com.cherba29.tally.schema.GqlSummaryData
@@ -31,7 +32,8 @@ class SummaryService(val loader: BudgetProvider) : Query {
     val (result, timeTaken) = measureTimedValue {
       val budget = loader.budget()
       val (summaryNode, summaryStatement) = budget.summary(accountPath, startMonth, endMonth)
-      summaryStatement.toGqlSummaryData(summaryNode.name, budget::isClosed)
+      val flows = budget.accountFlows(summaryNode, startMonth, endMonth)
+      summaryStatement.toGqlSummaryData(summaryNode.name, flows, budget::isClosed)
     }
     logger.info { "Summary in ${timeTaken.inWholeMilliseconds}ms" }
     return result

@@ -68,6 +68,32 @@ type GqlBalance {
   type: String!
 }
 
+"3-column boundary flow graph showing inflows, summary accounts, and outflows."
+type GqlFlowGraph {
+  links: [GqlFlowLink!]!
+  nodes: [GqlFlowNode!]!
+}
+
+"Directed flow link between two nodes in the account flow graph."
+type GqlFlowLink {
+  amount: Long!
+  source: String!
+  target: String!
+  transactionCount: Int!
+}
+
+"Node in the 3-column account flow graph (SOURCE -> ACCOUNT -> TARGET)."
+type GqlFlowNode {
+  accountPath: String!
+  id: String!
+  isExternal: Boolean!
+  isGrouped: Boolean!
+  isSynthetic: Boolean!
+  label: String!
+  "Flow column stage: SOURCE, ACCOUNT, or TARGET."
+  stage: String!
+}
+
 "Sum of transfers for given month for given account or summary."
 type GqlMonthTransferSummary {
   "Sum of transfers from external accounts for this month."
@@ -155,6 +181,7 @@ type GqlStatement {
 }
 
 type GqlSummaryData {
+  flows: GqlFlowGraph!
   statements: [GqlStatement!]!
   total: GqlSummaryStatement!
 }

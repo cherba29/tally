@@ -76,7 +76,37 @@ data class GqlSummaryStatement(
   val startBalance: GqlBalance?
 )
 
-data class GqlSummaryData(val statements: List<GqlStatement>, val total: GqlSummaryStatement)
+@GraphQLDescription("Node in the 3-column account flow graph (SOURCE -> ACCOUNT -> TARGET).")
+data class GqlFlowNode(
+  val id: String,
+  val label: String,
+  val accountPath: String,
+  @param:GraphQLDescription("Flow column stage: SOURCE, ACCOUNT, or TARGET.")
+  val stage: String,
+  val isExternal: Boolean,
+  val isSynthetic: Boolean,
+  val isGrouped: Boolean
+)
+
+@GraphQLDescription("Directed flow link between two nodes in the account flow graph.")
+data class GqlFlowLink(
+  val source: String,
+  val target: String,
+  val amount: Long,
+  val transactionCount: Int
+)
+
+@GraphQLDescription("3-column boundary flow graph showing inflows, summary accounts, and outflows.")
+data class GqlFlowGraph(
+  val nodes: List<GqlFlowNode>,
+  val links: List<GqlFlowLink>
+)
+
+data class GqlSummaryData(
+  val statements: List<GqlStatement>,
+  val total: GqlSummaryStatement,
+  val flows: GqlFlowGraph = GqlFlowGraph(emptyList(), emptyList())
+)
 
 @GraphQLDescription("Sum of transfers for given month for given account or summary.")
 data class GqlMonthTransferSummary(
