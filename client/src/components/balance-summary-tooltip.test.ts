@@ -1,6 +1,6 @@
 import {assertShadowDomEqual, html, fixture, expect, oneEvent} from '../test-utils';
 import {type StatementEntry} from '../utils';
-import {type GqlSummaryStatement} from '../gql_types';
+import {type GqlFlowGraph, type GqlSummaryStatement} from '../gql_types';
 import {BalanceSummaryTooltip} from './balance-summary-tooltip';
 import {Month} from '../month';
 
@@ -168,5 +168,176 @@ describe('BalanceSummaryTooltip component', () => {
     // Total row remains pinned at the bottom of tbody.
     const allBodyRows = Array.from(element.shadowRoot!.querySelectorAll('tbody tr'));
     expect(allBodyRows[allBodyRows.length - 1]!.classList.contains('total-row')).to.be.true;
+  });
+
+  it('renders Sankey flow diagram, toggles visibility, and synchronizes hover with table rows', async () => {
+    const startMonth = new Month(2026, 8);
+    const endMonth = new Month(2026, 9);
+    const makeEntry = (name: string): StatementEntry => ({
+      name,
+      stmt: {
+        name,
+        month: 'Oct2026',
+        isClosed: false,
+        isCovered: true,
+        isProjectedCovered: true,
+        hasProjectedTransfer: false,
+        startBalance: {amount: 100_000, date: '2026-09-01', desc: '', type: 'CONFIRMED'},
+        endBalance: {amount: 150_000, date: '2026-10-01', desc: '', type: 'CONFIRMED'},
+        change: 50_000,
+        percentChange: 50,
+        annualizedPercentChange: 100,
+        inFlows: 100_000,
+        outFlows: -50_000,
+        addSub: 50_000,
+        income: 100_000,
+        totalPayments: -50_000,
+        totalTransfers: 0,
+        unaccounted: 0,
+        transactions: [],
+      },
+    });
+
+    const flows: GqlFlowGraph = {
+      nodes: [
+        {
+          id: 'src:alex/external/payroll',
+          label: 'payroll',
+          accountPath: 'alex/external/payroll',
+          stage: 'SOURCE',
+          isExternal: true,
+          isSynthetic: false,
+          isGrouped: false,
+        },
+        {
+          id: 'mid:alex/internal/checking',
+          label: 'checking',
+          accountPath: 'alex/internal/checking',
+          stage: 'ACCOUNT',
+          isExternal: false,
+          isSynthetic: false,
+          isGrouped: false,
+        },
+        {
+          id: 'mid:alex/internal/savings',
+          label: 'savings',
+          accountPath: 'alex/internal/savings',
+          stage: 'ACCOUNT',
+          isExternal: false,
+          isSynthetic: false,
+          isGrouped: false,
+        },
+        {
+          id: 'dst:alex/external/expenses',
+          label: 'expenses',
+          accountPath: 'alex/external/expenses',
+          stage: 'TARGET',
+          isExternal: true,
+          isSynthetic: false,
+          isGrouped: false,
+        },
+        {
+          id: 'dst:__retained__',
+          label: 'Retained',
+          accountPath: '',
+          stage: 'TARGET',
+          isExternal: false,
+          isSynthetic: true,
+          isGrouped: false,
+        },
+      ],
+      links: [
+        {
+          source: 'src:alex/external/payroll',
+          target: 'mid:alex/internal/checking',
+          amount: 100_000,
+          transactionCount: 1,
+        },
+        {
+          source: 'mid:alex/internal/checking',
+          target: 'dst:alex/external/expenses',
+          amount: 50_000,
+          transactionCount: 2,
+        },
+        {
+          source: 'mid:alex/internal/checking',
+          target: 'dst:__retained__',
+          amount: 50_000,
+          transactionCount: 0,
+        },
+        {
+          source: 'src:alex/external/payroll',
+          target: 'mid:alex/internal/savings',
+          amount: 20_000,
+          transactionCount: 1,
+        },
+        {
+          source: 'mid:alex/internal/savings',
+          target: 'dst:__retained__',
+          amount: 20_000,
+          transactionCount: 0,
+        },
+      ],
+    };
+
+    const element = await fixture<BalanceSummaryTooltip>(
+      html`<balance-summary-tooltip
+        .accountName=${'alex/internal'}
+        .startMonth=${startMonth}
+        .endMonth=${endMonth}
+        .statementEntries=${[makeEntry('checking'), makeEntry('savings')]}
+        .flows=${flows}
+      ></balance-summary-tooltip>`
+    );
+
+    const root = element.shadowRoot!;
+    const svg = root.querySelector<SVGSVGElement>('.sankey-chart svg')!;
+    expect(svg).to.exist;
+    expect(root.querySelector('.readout-title')!.textContent).to.equal('Flow Summary');
+
+    const checkingRow = root.querySelector<HTMLTableRowElement>(
+      'tbody tr[data-account="checking"]'
+    )!;
+    const savingsRow = root.querySelector<HTMLTableRowElement>('tbody tr[data-account="savings"]')!;
+    const totalRow = root.querySelector<HTMLTableRowElement>('tbody tr.total-row')!;
+    const tbody = root.querySelector('tbody')!;
+
+    // 1. Sankey -> Table synchronization
+    const checkingNode = svg.querySelector('.sankey-node[data-account-name="checking"]')!;
+    checkingNode.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
+    expect(checkingRow.classList.contains('synced-highlight')).to.equal(true);
+    expect(savingsRow.classList.contains('synced-highlight')).to.equal(false);
+    expect(root.querySelector('.readout-title')!.textContent).to.equal('checking');
+
+    checkingNode.dispatchEvent(new MouseEvent('mouseleave', {bubbles: false}));
+    expect(checkingRow.classList.contains('synced-highlight')).to.equal(false);
+    expect(root.querySelector('.readout-title')!.textContent).to.equal('Flow Summary');
+
+    // 2. Table -> Sankey synchronization
+    savingsRow.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
+    expect(root.querySelector('.readout-title')!.textContent).to.equal('savings');
+    expect(checkingNode.getAttribute('opacity')).to.equal('0.25');
+
+    // Hovering total row resets chart to summary
+    totalRow.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
+    expect(root.querySelector('.readout-title')!.textContent).to.equal('Flow Summary');
+    expect(checkingNode.getAttribute('opacity')).to.equal('1');
+
+    // Leaving tbody resets chart as well
+    savingsRow.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
+    tbody.dispatchEvent(new MouseEvent('mouseleave', {bubbles: false}));
+    expect(root.querySelector('.readout-title')!.textContent).to.equal('Flow Summary');
+
+    // 3. Flow Diagram toggle hides and re-renders the panel cleanly
+    const toggleBtn = root.querySelector<HTMLButtonElement>('button.flow-toggle-btn')!;
+    expect(toggleBtn.getAttribute('aria-pressed')).to.equal('true');
+    toggleBtn.click();
+    await element.updateComplete;
+    expect(toggleBtn.getAttribute('aria-pressed')).to.equal('false');
+    expect(root.querySelector('.flow-chart-panel')).to.equal(null);
+
+    toggleBtn.click();
+    await element.updateComplete;
+    expect(root.querySelector('.sankey-chart svg')).to.exist;
   });
 });

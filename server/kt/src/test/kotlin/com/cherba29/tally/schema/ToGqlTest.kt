@@ -4,6 +4,10 @@ import com.cherba29.tally.core.Balance
 import com.cherba29.tally.core.MonthName.AUG
 import com.cherba29.tally.core.MonthName.SEP
 import com.cherba29.tally.core.Transaction
+import com.cherba29.tally.data.builder.FlowGraph
+import com.cherba29.tally.data.builder.FlowLink
+import com.cherba29.tally.data.builder.FlowNode
+import com.cherba29.tally.data.builder.FlowStage
 import com.cherba29.tally.recurring.RecurringCadence
 import com.cherba29.tally.recurring.RecurringGroup
 import com.cherba29.tally.recurring.RecurringOccurrence
@@ -36,6 +40,95 @@ class ToGqlTest : DescribeSpec({
           unaccounted = 0,
           endBalance = null,
           startBalance = GqlBalance(amount = 100, date = LocalDate(2026, 8, 1), type = "CONFIRMED", desc = "")
+        )
+      )
+    }
+
+    it("maps flow graph nodes and links") {
+      val flowGraph = FlowGraph(
+        nodes = listOf(
+          FlowNode(
+            id = "src:alex/external/payroll",
+            label = "payroll",
+            accountPath = "alex/external/payroll",
+            stage = FlowStage.SOURCE,
+            isExternal = true
+          ),
+          FlowNode(
+            id = "mid:alex/internal/checking",
+            label = "checking",
+            accountPath = "alex/internal/checking",
+            stage = FlowStage.ACCOUNT,
+            isExternal = false
+          ),
+          FlowNode(
+            id = "dst:__retained__",
+            label = "Retained",
+            accountPath = "",
+            stage = FlowStage.TARGET,
+            isExternal = false,
+            isSynthetic = true
+          )
+        ),
+        links = listOf(
+          FlowLink(
+            source = "src:alex/external/payroll",
+            target = "mid:alex/internal/checking",
+            amount = 500_000L,
+            transactionCount = 2
+          ),
+          FlowLink(
+            source = "mid:alex/internal/checking",
+            target = "dst:__retained__",
+            amount = 500_000L,
+            transactionCount = 0
+          )
+        )
+      )
+
+      flowGraph.toGql() shouldBe GqlFlowGraph(
+        nodes = listOf(
+          GqlFlowNode(
+            id = "src:alex/external/payroll",
+            label = "payroll",
+            accountPath = "alex/external/payroll",
+            stage = "SOURCE",
+            isExternal = true,
+            isSynthetic = false,
+            isGrouped = false
+          ),
+          GqlFlowNode(
+            id = "mid:alex/internal/checking",
+            label = "checking",
+            accountPath = "alex/internal/checking",
+            stage = "ACCOUNT",
+            isExternal = false,
+            isSynthetic = false,
+            isGrouped = false
+          ),
+          GqlFlowNode(
+            id = "dst:__retained__",
+            label = "Retained",
+            accountPath = "",
+            stage = "TARGET",
+            isExternal = false,
+            isSynthetic = true,
+            isGrouped = false
+          )
+        ),
+        links = listOf(
+          GqlFlowLink(
+            source = "src:alex/external/payroll",
+            target = "mid:alex/internal/checking",
+            amount = 500_000L,
+            transactionCount = 2
+          ),
+          GqlFlowLink(
+            source = "mid:alex/internal/checking",
+            target = "dst:__retained__",
+            amount = 500_000L,
+            transactionCount = 0
+          )
         )
       )
     }

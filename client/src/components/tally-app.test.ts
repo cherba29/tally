@@ -193,6 +193,7 @@ describe('TallyApp popup refresh on reload', () => {
                   type: 'CONFIRMED',
                 },
               },
+              flows: {nodes: [], links: []},
             },
           },
         });

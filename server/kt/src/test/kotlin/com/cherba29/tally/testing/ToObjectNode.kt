@@ -4,6 +4,9 @@ import com.cherba29.tally.core.Balance
 import com.cherba29.tally.core.Transaction
 import com.cherba29.tally.schema.GqlAccount
 import com.cherba29.tally.schema.GqlBalance
+import com.cherba29.tally.schema.GqlFlowGraph
+import com.cherba29.tally.schema.GqlFlowLink
+import com.cherba29.tally.schema.GqlFlowNode
 import com.cherba29.tally.schema.GqlMonthTransferSummary
 import com.cherba29.tally.schema.GqlStatement
 import com.cherba29.tally.schema.GqlSummaryData
@@ -269,10 +272,35 @@ fun GqlTableCell.toObjectNode(root: ObjectNode) {
   root.put("balanced", balanced)
 }
 
+fun GqlFlowNode.toObjectNode(root: ObjectNode) {
+  root.put("id", id)
+  root.put("label", label)
+  root.put("accountPath", accountPath)
+  root.put("stage", stage)
+  root.put("isExternal", isExternal)
+  root.put("isSynthetic", isSynthetic)
+  root.put("isGrouped", isGrouped)
+}
+
+fun GqlFlowLink.toObjectNode(root: ObjectNode) {
+  root.put("source", source)
+  root.put("target", target)
+  root.put("amount", amount)
+  root.put("transactionCount", transactionCount)
+}
+
+fun GqlFlowGraph.toObjectNode(root: ObjectNode) {
+  val nodesArray = root.putArray("nodes")
+  nodes.forEach { it.toObjectNode(nodesArray.addObject()) }
+  val linksArray = root.putArray("links")
+  links.forEach { it.toObjectNode(linksArray.addObject()) }
+}
+
 fun GqlSummaryData.toObjectNode(root: ObjectNode) {
   val statementsNode = root.putArray("statements")
   statements.forEach { it.toObjectNode(statementsNode.addObject()) }
   total.toObjectNode(root.putObject("total"))
+  flows.toObjectNode(root.putObject("flows"))
 }
 
 fun GqlMonthTransferSummary.toObjectNode(root: ObjectNode) {

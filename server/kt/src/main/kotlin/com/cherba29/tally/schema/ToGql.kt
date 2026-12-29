@@ -7,6 +7,9 @@ import com.cherba29.tally.core.Month
 import com.cherba29.tally.core.Transaction
 import com.cherba29.tally.data.Profile
 import com.cherba29.tally.data.TableQueryResult
+import com.cherba29.tally.data.builder.FlowGraph
+import com.cherba29.tally.data.builder.FlowLink
+import com.cherba29.tally.data.builder.FlowNode
 import com.cherba29.tally.data.builder.MonthTransferSummary
 import com.cherba29.tally.data.builder.TransfersSummaryData
 import com.cherba29.tally.recurring.RecurringGroup
@@ -215,18 +218,45 @@ fun SummaryStatement.toGql(summaryName: String): GqlSummaryStatement =
     startBalance = startBalance?.toGql()
   )
 
+fun FlowNode.toGql(): GqlFlowNode =
+  GqlFlowNode(
+    id = id,
+    label = label,
+    accountPath = accountPath,
+    stage = stage.name,
+    isExternal = isExternal,
+    isSynthetic = isSynthetic,
+    isGrouped = isGrouped
+  )
+
+fun FlowLink.toGql(): GqlFlowLink =
+  GqlFlowLink(
+    source = source,
+    target = target,
+    amount = amount,
+    transactionCount = transactionCount
+  )
+
+fun FlowGraph.toGql(): GqlFlowGraph =
+  GqlFlowGraph(
+    nodes = nodes.map { it.toGql() },
+    links = links.map { it.toGql() }
+  )
+
 /**
- * Converts summary statement as a summary data with substatements and a total.
+ * Converts summary statement as a summary data with substatements, a total, and account flows.
  **/
 fun SummaryStatement.toGqlSummaryData(
   summaryName: String,
+  flows: FlowGraph = FlowGraph(emptyList(), emptyList()),
   isClosed: (TreeNode<Profile>, Month) -> Boolean
 ): GqlSummaryData =
   GqlSummaryData(
     statements = statements.toSortedMap().map { (treeNode, stmt) ->
       stmt.toGql(treeNode.name, isClosed(treeNode, stmt.monthRange.first))
     },
-    total = toGql(summaryName)
+    total = toGql(summaryName),
+    flows = flows.toGql()
   )
 
 fun TableQueryResult.toGql(): GqlTable =

@@ -98,8 +98,34 @@ describe('BackendClient GraphQL queries', () => {
     expect(result.data?.table?.currentOwner).to.equal('alex');
   });
 
-  it('loadSummaryData sends summary query with expected variables', async () => {
-    nextResponseData = {summary: {statements: [], total: null}};
+  it('loadSummaryData sends summary query with expected variables and parses flows', async () => {
+    nextResponseData = {
+      summary: {
+        statements: [],
+        total: null,
+        flows: {
+          nodes: [
+            {
+              id: 'src:alex/external/payroll',
+              label: 'payroll',
+              accountPath: 'alex/external/payroll',
+              stage: 'SOURCE',
+              isExternal: true,
+              isSynthetic: false,
+              isGrouped: false,
+            },
+          ],
+          links: [
+            {
+              source: 'src:alex/external/payroll',
+              target: 'mid:alex/internal/checking',
+              amount: 100000,
+              transactionCount: 1,
+            },
+          ],
+        },
+      },
+    };
     const client = new BackendClient();
     const result = await client.loadSummaryData('alex/internal', 'Jul2026', 'Nov2026');
 
@@ -111,6 +137,8 @@ describe('BackendClient GraphQL queries', () => {
       endMonth: 'Nov2026',
     });
     expect(result.data?.summary?.statements).to.deep.equal([]);
+    expect(result.data?.summary?.flows?.nodes).to.have.lengthOf(1);
+    expect(result.data?.summary?.flows?.links[0]?.amount).to.equal(100000);
   });
 
   it('loadTransferSummaryData sends transfersSummary query with expected variables', async () => {

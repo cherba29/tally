@@ -20,11 +20,10 @@ import {
 
 import './account-tooltip';
 import './balance-tooltip';
-import './balance-summary-tooltip';
 import './recurring-tooltip';
 import './summary-table';
 
-import {type MonthRangeChange} from './balance-summary-tooltip';
+import type {MonthRangeChange} from './balance-summary-tooltip';
 import {type RecurringClickEventData} from './balance-tooltip';
 import {type CellClickEventData} from './summary-table';
 import {defaultMonthRange, renderOwnerTabs, renderToolbar} from './tally-toolbar';
@@ -467,6 +466,7 @@ export class TallyApp extends LitElement {
           .endMonth=${this.popupData.endMonth}
           .statementEntries=${this.popupData.statements || []}
           .summary=${this.popupData.summary}
+          .flows=${this.popupData.flows}
           @close=${this.closePopup}
           @month-range-change=${this.popupMonthRangeChange}
         ></balance-summary-tooltip>`;
@@ -687,6 +687,7 @@ export class TallyApp extends LitElement {
     endMonth: Month
   ) {
     const requestId = ++this.popupRequestId;
+    void import('./balance-summary-tooltip');
     this.backendClient
       .loadSummaryData(accountName, startMonth?.toString(), endMonth.toString())
       .then((result) => {
@@ -709,6 +710,7 @@ export class TallyApp extends LitElement {
               name: stmt?.name ?? '',
               stmt: stmt!,
             })),
+            flows: summary.flows ?? undefined,
           };
           this.popupData = popupData;
         }

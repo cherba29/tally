@@ -227,6 +227,23 @@ export class BackendClient {
               totalTransfers
               unaccounted
             }
+            flows {
+              nodes {
+                id
+                label
+                accountPath
+                stage
+                isExternal
+                isSynthetic
+                isGrouped
+              }
+              links {
+                source
+                target
+                amount
+                transactionCount
+              }
+            }
           }
         }
       `,
