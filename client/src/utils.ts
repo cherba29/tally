@@ -1,5 +1,6 @@
 import {
   type GqlAccount,
+  type GqlFlowGraph,
   type GqlMonthTransferSummary,
   type GqlRecurringGroup,
   type GqlStatement,
@@ -25,6 +26,7 @@ export interface PopupMonthSummaryData {
   endMonth: Month;
   summary?: GqlSummaryStatement;
   statements?: StatementEntry[];
+  flows?: GqlFlowGraph;
 }
 
 export interface PopupTransferSummaryData {
