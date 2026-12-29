@@ -2,6 +2,27 @@ import {assert, assertShadowDomEqual, html, fixture, expect, oneEvent} from '../
 import {type GqlMonthTransferSummary} from '../gql_types';
 import {TransfersSummaryTooltip} from './transfers-summary-tooltip';
 
+function makeMonthData(overrides: Partial<GqlMonthTransferSummary> = {}): GqlMonthTransferSummary {
+  return {
+    externalTransfers: 0,
+    internalTransfers: 0,
+    totalExternalTransfers: 0,
+    totalInternalTransfers: 0,
+    weightedInternalAge: 0,
+    weightedExternalAge: 0,
+    totalExternalTransfersAnnualPrct: 0,
+    totalExternalTransfersPrct: 0,
+    totalInternalTransfersAnnualPrct: 0,
+    totalInternalTransfersPrct: 0,
+    totalMonthTransfers: 0,
+    totalTransfers: 0,
+    totalAnnualPrct: 0,
+    weightedAge: 0,
+    unaccounted: 0,
+    ...overrides,
+  };
+}
+
 describe('TransferSummaryTooltip component', () => {
   it('is defined', () => {
     const el = document.createElement('transfers-summary-tooltip');
@@ -25,7 +46,7 @@ describe('TransferSummaryTooltip component', () => {
         totalInternalTransfersAnnualPrct: 0,
         totalInternalTransfersPrct: 0,
         totalMonthTransfers: 11,
-        totalTransfers: 160,
+        totalTransfers: 500,
         totalAnnualPrct: 1.2,
         weightedAge: 2.2,
         unaccounted: 15,
@@ -33,8 +54,8 @@ describe('TransferSummaryTooltip component', () => {
       {
         externalTransfers: 101,
         internalTransfers: 51,
-        totalExternalTransfers: 201,
-        totalInternalTransfers: 301,
+        totalExternalTransfers: 100,
+        totalInternalTransfers: 250,
         weightedInternalAge: 2.8,
         weightedExternalAge: 1.8,
         totalExternalTransfersAnnualPrct: 20,
@@ -42,7 +63,7 @@ describe('TransferSummaryTooltip component', () => {
         totalInternalTransfersAnnualPrct: 0,
         totalInternalTransfersPrct: 0,
         totalMonthTransfers: 152,
-        totalTransfers: 152,
+        totalTransfers: 350,
         totalAnnualPrct: 1.4,
         weightedAge: 2.4,
         unaccounted: 10,
@@ -70,8 +91,32 @@ describe('TransferSummaryTooltip component', () => {
       </div>
       <div class="controls-bar">
         <period-buttons></period-buttons>
+        <div aria-label="Chart scale mode" class="scale-toggle" role="group">
+          <button aria-pressed="true" class="active" data-mode="absolute" type="button">Absolute ($)</button>
+          <button aria-pressed="false" data-mode="relative" type="button">Relative (%)</button>
+        </div>
       </div>
-      <div class="index-chart"></div>
+      <div class="chart-panel">
+        <div class="chart-readout">
+          <div class="readout-metrics">
+            <span class="readout-month">Jul2026</span>
+            <span class="readout-item">
+              <span aria-hidden="true" class="swatch-line"></span>
+              <span class="readout-total">Total: +$1.50</span>
+            </span>
+            <span class="readout-item">
+              <span aria-hidden="true" class="swatch-box swatch-internal"></span>
+              <span class="readout-internal">Internal: +$0.50</span>
+            </span>
+            <span class="readout-item">
+              <span aria-hidden="true" class="swatch-box swatch-external"></span>
+              <span class="readout-external">External: +$1.00</span>
+            </span>
+          </div>
+          <span class="readout-baseline">Baseline Jun2026 = $0 ($3.50)</span>
+        </div>
+        <div class="index-chart"></div>
+      </div>
       <table>
         <thead>
           <tr>
@@ -109,7 +154,7 @@ describe('TransferSummaryTooltip component', () => {
             <td align="right">0</td>
             <td align="right">0</td>
             <td align="right">1.7</td>
-            <td align="right">1.60</td>
+            <td align="right">5.00</td>
             <td align="right">1.2</td>
             <td align="right">2.2</td>
             <td align="right">0.15</td>
@@ -120,15 +165,15 @@ describe('TransferSummaryTooltip component', () => {
             <td align="right">0.51</td>
             <td align="right">1.01</td>
             <td align="right">1.52</td>
-            <td align="right">3.01</td>
+            <td align="right">2.50</td>
             <td align="right">0</td>
             <td align="right">0</td>
             <td align="right">2.8</td>
-            <td align="right">2.01</td>
+            <td align="right">1.00</td>
             <td align="right">0.1</td>
             <td align="right">20</td>
             <td align="right">1.8</td>
-            <td align="right">1.52</td>
+            <td align="right">3.50</td>
             <td align="right">1.4</td>
             <td align="right">2.4</td>
             <td align="right">0.10</td>
@@ -138,8 +183,10 @@ describe('TransferSummaryTooltip component', () => {
     );
     const svg = element.shadowRoot!.querySelector('.index-chart svg');
     expect(svg).to.exist;
-    expect(svg!.querySelector('path')).to.exist;
-    expect(svg!.textContent).to.include('Total Transfers');
+    expect(svg!.getAttribute('data-chart-mode')).to.equal('absolute');
+    expect(svg!.querySelector('path.area-internal')).to.exist;
+    expect(svg!.querySelector('path.area-external')).to.exist;
+    expect(svg!.querySelector('path.line-total')).to.exist;
 
     const buttons = element.shadowRoot!.querySelector('period-buttons');
     expect(buttons).to.exist;
@@ -160,13 +207,83 @@ describe('TransferSummaryTooltip component', () => {
     expect(closeEvent.type).to.equal('close');
   });
 
-  it('updates rule and serie position on mousemove over index-chart', async () => {
+  it('toggles between Absolute ($) and Relative (%) modes', async () => {
+    const months = ['Jul2026', 'Jun2026', 'May2026'];
+    const monthlyData: GqlMonthTransferSummary[] = [
+      makeMonthData({
+        totalInternalTransfers: 1_200_000,
+        totalExternalTransfers: 150_000,
+        totalTransfers: 1_350_000,
+      }),
+      makeMonthData({
+        totalInternalTransfers: 1_100_000,
+        totalExternalTransfers: -50_000,
+        totalTransfers: 1_050_000,
+      }),
+      makeMonthData({
+        totalInternalTransfers: 1_000_000,
+        totalExternalTransfers: 0,
+        totalTransfers: 1_000_000,
+      }),
+    ];
+
+    const element = await fixture<TransfersSummaryTooltip>(
+      html`<transfers-summary-tooltip
+        .accountPath=${'john/investing/brokerage'}
+        .months=${months}
+        .monthlyData=${monthlyData}
+      ></transfers-summary-tooltip>`
+    );
+
+    const root = element.shadowRoot!;
+    expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: +$3,500.00');
+    expect(root.querySelector('.readout-internal')!.textContent).to.equal('Internal: +$2,000.00');
+    expect(root.querySelector('.readout-external')!.textContent).to.equal('External: +$1,500.00');
+
+    const relBtn = root.querySelector<HTMLButtonElement>('button[data-mode="relative"]')!;
+    relBtn.click();
+    await element.updateComplete;
+
+    expect(relBtn.getAttribute('aria-pressed')).to.equal('true');
+    expect(root.querySelector('.index-chart svg')!.getAttribute('data-chart-mode')).to.equal(
+      'relative'
+    );
+    expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: 135.0% (+35.0%)');
+    expect(root.querySelector('.readout-internal')!.textContent).to.equal('Internal: +20.0%');
+    expect(root.querySelector('.readout-external')!.textContent).to.equal('External: +15.0%');
+    expect(root.querySelector('.readout-baseline')!.textContent).to.equal(
+      'Start May2026 = 100% ($10,000.00)'
+    );
+
+    const absBtn = root.querySelector<HTMLButtonElement>('button[data-mode="absolute"]')!;
+    absBtn.click();
+    await element.updateComplete;
+    expect(absBtn.getAttribute('aria-pressed')).to.equal('true');
+    expect(root.querySelector('.index-chart svg')!.getAttribute('data-chart-mode')).to.equal(
+      'absolute'
+    );
+    expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: +$3,500.00');
+  });
+
+  it('updates rule and readout on mousemove and resets on mouseleave', async () => {
     const accountPath = 'john/internal/test-account1';
     const months: string[] = ['Jul2026', 'Jun2026', 'May2026'];
     const monthlyData: GqlMonthTransferSummary[] = [
-      {totalTransfers: 300} as GqlMonthTransferSummary,
-      {totalTransfers: 200} as GqlMonthTransferSummary,
-      {totalTransfers: 100} as GqlMonthTransferSummary,
+      makeMonthData({
+        totalInternalTransfers: 200_000,
+        totalExternalTransfers: 100_000,
+        totalTransfers: 300_000,
+      }),
+      makeMonthData({
+        totalInternalTransfers: 150_000,
+        totalExternalTransfers: 50_000,
+        totalTransfers: 200_000,
+      }),
+      makeMonthData({
+        totalInternalTransfers: 100_000,
+        totalExternalTransfers: 0,
+        totalTransfers: 100_000,
+      }),
     ];
 
     const element = await fixture<TransfersSummaryTooltip>(
@@ -177,14 +294,39 @@ describe('TransferSummaryTooltip component', () => {
       ></transfers-summary-tooltip>`
     );
 
-    const svg = element.shadowRoot!.querySelector('.index-chart svg') as SVGSVGElement;
+    const root = element.shadowRoot!;
+    const svg = root.querySelector('.index-chart svg') as SVGSVGElement;
     expect(svg).to.exist;
     const rule = svg.querySelector('line.rule-line')!;
     expect(rule).to.exist;
 
-    svg.dispatchEvent(new MouseEvent('mousemove', {clientX: 200, clientY: 100, bubbles: true}));
-    const updatedTransform = rule.getAttribute('transform');
-    expect(updatedTransform).to.be.a('string');
+    const initialTransform = rule.getAttribute('transform');
+    const rect = svg.getBoundingClientRect();
+    // Move to the left edge (May2026 baseline)
+    svg.dispatchEvent(
+      new MouseEvent('mousemove', {clientX: rect.left + 10, clientY: rect.top + 50, bubbles: true})
+    );
+    expect(rule.getAttribute('transform')).not.to.equal(initialTransform);
+    expect(root.querySelector('.readout-month')!.textContent).to.equal('May2026');
+    expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: $0.00');
+
+    // Leaving resets to latest month (Jul2026)
+    svg.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true}));
+    expect(root.querySelector('.readout-month')!.textContent).to.equal('Jul2026');
+    expect(root.querySelector('.readout-total')!.textContent).to.equal('Total: +$2,000.00');
+  });
+
+  it('hides chart panel when only one month is present', async () => {
+    const element = await fixture<TransfersSummaryTooltip>(
+      html`<transfers-summary-tooltip
+        .accountPath=${'john/internal/test-account1'}
+        .months=${['Jul2026']}
+        .monthlyData=${[makeMonthData({totalInternalTransfers: 100, totalTransfers: 100})]}
+      ></transfers-summary-tooltip>`
+    );
+
+    expect(element.shadowRoot!.querySelector('.chart-panel')).to.equal(null);
+    expect(element.shadowRoot!.querySelector('table')).to.exist;
   });
 
   it('renders empty without throwing when months array is empty', async () => {

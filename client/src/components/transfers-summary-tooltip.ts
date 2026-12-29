@@ -1,6 +1,6 @@
 import {LitElement, css, html, nothing, type PropertyValues} from 'lit';
-import {customElement, property} from 'lit/decorators.js';
-import * as d3 from 'd3';
+import {customElement, property, state} from 'lit/decorators.js';
+import {classMap} from 'lit/directives/class-map.js';
 import {currency} from '../format';
 import {type GqlMonthTransferSummary} from '../gql_types';
 import {Month} from '../month';
@@ -8,6 +8,17 @@ import {Month} from '../month';
 import './period-buttons';
 import {renderTooltipHeader} from './tooltip-helpers';
 import {tooltipSharedStyles} from './tooltip-styles';
+import {
+  formatDollars,
+  formatIndexPercent,
+  formatSignedDollars,
+  formatSignedPercent,
+  prepareGrowthSeries,
+  renderDivergingGrowthChart,
+  type ChartScaleMode,
+  type GrowthDataPoint,
+  type PreparedGrowthSeries,
+} from './transfers-growth-chart';
 
 export interface TransfersSummaryMonthRangeChange {
   accountPath: string;
@@ -20,11 +31,95 @@ export class TransfersSummaryTooltip extends LitElement {
   static override styles = [
     tooltipSharedStyles,
     css`
-      .index-chart {
+      .scale-toggle {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+      .scale-toggle button {
+        padding: 1px 6px;
+        font-size: 10px;
+        border: 1px solid #c5ccd3;
+        border-radius: 3px;
+        background-color: #fff;
+        color: #1f2328;
+        cursor: pointer;
+      }
+      .scale-toggle button:hover {
+        background-color: #eaeef2;
+      }
+      .scale-toggle button.active {
+        background-color: #1f6feb;
+        border-color: #0969da;
+        color: #fff;
+        font-weight: 700;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+      }
+      .scale-toggle button.active:hover {
+        background-color: #1a62d6;
+      }
+      .chart-panel {
         margin: 6px 0;
         background: #fff;
         border: 1px solid #d0d7de;
         border-radius: 3px;
+      }
+      .chart-readout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 12px;
+        padding: 5px 10px;
+        border-bottom: 1px solid #eaeef2;
+        background: #f6f8fa;
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .readout-metrics {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+      }
+      .readout-month {
+        font-weight: 700;
+        min-width: 52px;
+      }
+      .readout-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .swatch-line {
+        display: inline-block;
+        width: 11px;
+        height: 2.5px;
+        background: #1f2328;
+        border-radius: 1px;
+      }
+      .swatch-box {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 1.5px;
+        border: 1px solid;
+      }
+      .swatch-internal {
+        background: rgba(47, 129, 247, 0.55);
+        border-color: #1f6feb;
+      }
+      .swatch-external {
+        background: rgba(227, 139, 41, 0.6);
+        border-color: #c26d13;
+      }
+      .readout-baseline {
+        font-size: 9.5px;
+        color: #57606a;
+      }
+      .index-chart {
+        padding: 2px 0;
       }
     `,
   ];
@@ -38,17 +133,75 @@ export class TransfersSummaryTooltip extends LitElement {
   @property({attribute: false})
   monthlyData: GqlMonthTransferSummary[] = [];
 
-  protected override updated(changedProperties: PropertyValues) {
+  @state()
+  private chartMode: ChartScaleMode = 'absolute';
+
+  private currentSeries: PreparedGrowthSeries | null = null;
+
+  protected override willUpdate(changedProperties: PropertyValues) {
     if (changedProperties.has('months') || changedProperties.has('monthlyData')) {
-      const container = this.shadowRoot?.querySelector('.index-chart');
-      if (container) {
-        const svg = this.renderIndexChart();
-        if (svg !== nothing) {
-          container.replaceChildren(svg);
-        } else {
-          container.replaceChildren();
-        }
-      }
+      this.currentSeries = prepareGrowthSeries(this.months, this.monthlyData);
+    }
+  }
+
+  protected override updated(changedProperties: PropertyValues) {
+    if (
+      changedProperties.has('months') ||
+      changedProperties.has('monthlyData') ||
+      changedProperties.has('chartMode')
+    ) {
+      this.renderChart();
+    }
+  }
+
+  private renderChart() {
+    const container = this.shadowRoot?.querySelector('.index-chart');
+    if (!container) {
+      return;
+    }
+    const series = this.currentSeries;
+    if (!series) {
+      container.replaceChildren();
+      return;
+    }
+    const svg = renderDivergingGrowthChart(series, this.chartMode, {
+      onFocusPoint: (point) => this.updateReadout(point),
+    });
+    if (svg) {
+      container.replaceChildren(svg);
+    } else {
+      container.replaceChildren();
+    }
+  }
+
+  private updateReadout(point: GrowthDataPoint) {
+    const root = this.shadowRoot;
+    if (!root) {
+      return;
+    }
+    const monthEl = root.querySelector('.readout-month');
+    const totalEl = root.querySelector('.readout-total');
+    const internalEl = root.querySelector('.readout-internal');
+    const externalEl = root.querySelector('.readout-external');
+    if (!monthEl || !totalEl || !internalEl || !externalEl) {
+      return;
+    }
+
+    monthEl.textContent = point.monthLabel;
+    if (this.chartMode === 'relative' && point.totalPct !== null) {
+      totalEl.textContent = `Total: ${formatIndexPercent(point.totalPct)} (${formatSignedPercent(point.deltaTotalPct!)})`;
+      internalEl.textContent = `Internal: ${formatSignedPercent(point.internalPct!)}`;
+      externalEl.textContent = `External: ${formatSignedPercent(point.externalPct!)}`;
+    } else {
+      totalEl.textContent = `Total: ${formatSignedDollars(point.deltaTotal)}`;
+      internalEl.textContent = `Internal: ${formatSignedDollars(point.deltaInternal)}`;
+      externalEl.textContent = `External: ${formatSignedDollars(point.deltaExternal)}`;
+    }
+  }
+
+  private setChartMode(mode: ChartScaleMode) {
+    if (this.chartMode !== mode) {
+      this.chartMode = mode;
     }
   }
 
@@ -68,192 +221,51 @@ export class TransfersSummaryTooltip extends LitElement {
     );
   }
 
-  private renderIndexChart(): SVGSVGElement | typeof nothing {
-    if (
-      !this.months ||
-      !this.monthlyData ||
-      this.months.length < 2 ||
-      this.monthlyData.length < 2
-    ) {
+  private renderChartPanel() {
+    const series = this.currentSeries;
+    if (!series) {
       return nothing;
     }
+    const isRelative = this.chartMode === 'relative';
+    const showReadout = !isRelative || series.canComputeRelative;
+    const baselineLabel = isRelative
+      ? `Start ${series.baseMonthLabel} = 100% (${formatDollars(series.baseTotal)})`
+      : `Baseline ${series.baseMonthLabel} = $0 (${formatDollars(series.baseTotal)})`;
 
-    const points: Array<{date: Date; value: number}> = [];
-    const count = Math.min(this.months.length, this.monthlyData.length);
-    for (let i = 0; i < count; i++) {
-      const monthStr = this.months[i]!;
-      const data = this.monthlyData[i]!;
-      try {
-        const m = Month.fromString(monthStr);
-        const date = new Date(Date.UTC(m.year, m.month, 1));
-        const value = Math.max(1, data.totalTransfers);
-        points.push({date, value});
-      } catch {
-        // Skip invalid month
-      }
-    }
-
-    if (points.length < 2) {
-      return nothing;
-    }
-
-    // Sort chronologically ascending
-    points.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-    const width = 800;
-    const height = 240;
-    const marginTop = 20;
-    const marginRight = 90;
-    const marginBottom = 30;
-    const marginLeft = 40;
-
-    const x = d3
-      .scaleUtc()
-      .domain(d3.extent(points, (d) => d.date) as [Date, Date])
-      .range([marginLeft, width - marginRight])
-      .clamp(true);
-
-    const v0 = points[0]!.value;
-    const series = [
-      {
-        key: 'Total Transfers',
-        values: points.map((d) => ({
-          date: d.date,
-          value: d.value / v0,
-          rawValue: d.value,
-        })),
-      },
-    ];
-
-    const k = Math.max(
-      1.05,
-      d3.max(
-        series,
-        ({values}) => d3.max(values, (d) => d.value)! / d3.min(values, (d) => d.value)!
-      ) || 1.05
-    );
-    const y = d3
-      .scaleLog()
-      .domain([1 / k, k])
-      .rangeRound([height - marginBottom, marginTop]);
-
-    const z = d3.scaleOrdinal(d3.schemeCategory10).domain(series.map((d) => d.key));
-
-    const bisect = d3.bisector<{date: Date; value: number}, Date>((d) => d.date).center;
-
-    const svg = d3
-      .create('svg')
-      .attr('width', width)
-      .attr('height', height)
-      .attr('viewBox', [0, 0, width, height])
-      .attr(
-        'style',
-        'max-width: 100%; height: auto; -webkit-tap-highlight-color: transparent; cursor: crosshair; display: block;'
-      );
-
-    // Bottom axis
-    svg
-      .append('g')
-      .attr('transform', `translate(0,${height - marginBottom})`)
-      .call(
-        d3
-          .axisBottom(x)
-          .ticks(Math.min(points.length, width / 80))
-          .tickSizeOuter(0)
-      )
-      .call((g) => g.select('.domain').remove());
-
-    // Left axis
-    svg
-      .append('g')
-      .attr('transform', `translate(${marginLeft},0)`)
-      .call(d3.axisLeft(y).ticks(null, (d: d3.NumberValue) => +Number(d).toFixed(6) + '×'))
-      .call((g) => g.select('.domain').remove())
-      .call((g) =>
-        g
-          .selectAll('.tick line')
-          .clone()
-          .attr('stroke-opacity', (d) => (d === 1 ? 0.4 : 0.1))
-          .attr('x2', width - marginLeft - marginRight)
-      )
-      .call((g) => {
-        const lastTick = g.select('.tick:last-of-type text');
-        if (!lastTick.empty()) {
-          lastTick
-            .clone()
-            .attr('x', 3)
-            .attr('text-anchor', 'start')
-            .attr('font-weight', 'bold')
-            .text('Growth');
+    return html`
+      <div class="chart-panel">
+        ${
+          showReadout
+            ? html`<div class="chart-readout">
+                <div class="readout-metrics">
+                  <span class="readout-month"></span>
+                  <span class="readout-item">
+                    <span class="swatch-line" aria-hidden="true"></span>
+                    <span class="readout-total"></span>
+                  </span>
+                  <span class="readout-item">
+                    <span class="swatch-box swatch-internal" aria-hidden="true"></span>
+                    <span class="readout-internal"></span>
+                  </span>
+                  <span class="readout-item">
+                    <span class="swatch-box swatch-external" aria-hidden="true"></span>
+                    <span class="readout-external"></span>
+                  </span>
+                </div>
+                <span class="readout-baseline">${baselineLabel}</span>
+              </div>`
+            : nothing
         }
-      });
-
-    const rule = svg
-      .append('g')
-      .append('line')
-      .attr('class', 'rule-line')
-      .attr('y1', marginTop)
-      .attr('y2', height - marginBottom)
-      .attr('stroke', 'black')
-      .attr('stroke-opacity', 0.4);
-
-    const serie = svg.append('g').selectAll('g').data(series).join('g');
-
-    const line = d3
-      .line<{date: Date; value: number}>()
-      .x((d) => x(d.date))
-      .y((d) => y(d.value));
-
-    serie
-      .append('path')
-      .attr('fill', 'none')
-      .attr('stroke-width', 1.5)
-      .attr('stroke-linejoin', 'round')
-      .attr('stroke-linecap', 'round')
-      .attr('stroke', (d) => z(d.key))
-      .attr('d', (d) => line(d.values));
-
-    serie
-      .append('text')
-      .attr('font-family', 'sans-serif')
-      .attr('font-size', 10)
-      .attr('font-weight', 'bold')
-      .attr('stroke', 'white')
-      .attr('stroke-width', 3)
-      .attr('stroke-linejoin', 'round')
-      .attr('paint-order', 'stroke fill')
-      .attr('x', width - marginRight + 6)
-      .attr('y', (d) => y(d.values[d.values.length - 1]!.value))
-      .attr('dy', '0.35em')
-      .text((d) => d.key);
-
-    function update(date: Date) {
-      date = d3.utcDay.round(date);
-      rule.attr('transform', `translate(${x(date) + 0.5},0)`);
-
-      serie.attr('transform', ({values}: {values: Array<{date: Date; value: number}>}) => {
-        const i = bisect(values, date);
-        const baselineRatio = values[i]!.value / values[0]!.value;
-        return `translate(0,${y(1) - y(baselineRatio)})`;
-      });
-    }
-
-    svg.on('mousemove touchmove', function (event: MouseEvent | TouchEvent) {
-      const [xm] = d3.pointer(event, this);
-      const date = x.invert(xm);
-      update(date);
-      event.preventDefault();
-    });
-
-    update(points[0]!.date);
-
-    return svg.node()!;
+        <div class="index-chart"></div>
+      </div>
+    `;
   }
 
   override render() {
     if (!this.months || this.months.length === 0) {
       return nothing;
     }
+    const isAbsolute = this.chartMode === 'absolute';
     return html`
       ${renderTooltipHeader(this.accountPath, 'Close transfers summary', () =>
         this.onCloseButton()
@@ -263,8 +275,28 @@ export class TransfersSummaryTooltip extends LitElement {
           .currentMonth=${Month.fromString(this.months[0]!)}
           @button-click=${this.switchView}
         ></period-buttons>
+        <div class="scale-toggle" role="group" aria-label="Chart scale mode">
+          <button
+            type="button"
+            data-mode="absolute"
+            class=${classMap({active: isAbsolute})}
+            aria-pressed=${isAbsolute ? 'true' : 'false'}
+            @click=${() => this.setChartMode('absolute')}
+          >
+            Absolute ($)
+          </button>
+          <button
+            type="button"
+            data-mode="relative"
+            class=${classMap({active: !isAbsolute})}
+            aria-pressed=${!isAbsolute ? 'true' : 'false'}
+            @click=${() => this.setChartMode('relative')}
+          >
+            Relative (%)
+          </button>
+        </div>
       </div>
-      <div class="index-chart"></div>
+      ${this.renderChartPanel()}
       <table>
         <thead>
           <tr>
